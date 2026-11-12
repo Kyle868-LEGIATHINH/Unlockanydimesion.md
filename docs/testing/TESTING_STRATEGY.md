@@ -16,6 +16,9 @@
 - 3×3 facelet legality.
 - Real two-phase solve followed by independent NEXUS verification.
 - Gesture-to-layer mapping for all face orientations, thresholds, ambiguity, and cuboid blocking.
+- Exact 2×2 tables, complete 4×4 center/wing/parity phases, and full original-state replay.
+- Deterministic 4×4 regressions and the configurable 256-case soak harness.
+- 5×5 orbit/action coordinates, all 81 transforms, a 300-action composition sequence, exact x/T-center state spaces, fixed-frame normalization, and 30 complete center replays.
 
 ## Browser acceptance
 
@@ -30,9 +33,18 @@ The 2026-11-09 browser run used headless Chromium at 1440×1000 and verified:
 - Final application state reports `SOLVED`, `COMPLETED`, and `SYNCED`.
 - No console or page errors were observed.
 
+The 2026-11-12 browser lifecycle runs additionally verified:
+
+- WebGL context loss during an active animation and accessible fallback display.
+- Context restoration, full geometry rebuild from logical state, and synchronization.
+- Route remount during manual animation with logical moves preserved.
+- Route remount during verified solution playback through completion.
+- Route remount while the full 4×4 reduction solver was running.
+- Zero console or page errors across the lifecycle runs.
+
 ## Required additions
 
-- Renderer lifecycle tests for interrupted animation and context loss.
 - Randomized multi-scramble solver soak test in CI.
 - Performance baselines on target macOS hardware.
+- Renderer lifecycle coverage in Safari and Firefox.
 - Tauri startup and packaging tests once desktop delivery begins.

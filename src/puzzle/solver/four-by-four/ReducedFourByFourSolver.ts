@@ -9,6 +9,8 @@ import type {
   ThreeByThreeSolveSuccess,
 } from '../three-by-three/solverProtocol';
 import { analyzeFourByFour, toReducedFaceletString } from './fourByFourState';
+import { extractFourByFourCoordinates } from './fourByFourCoordinates';
+import { classifyReducedParity } from './reducedParity';
 
 interface PendingRequest {
   readonly resolve: (response: ThreeByThreeSolveSuccess) => void;
@@ -47,10 +49,11 @@ export class ReducedFourByFourSolver implements PuzzleSolver {
   private readonly pending = new Map<number, PendingRequest>();
 
   supports(state: PuzzleState): boolean {
-    return state.dimensions.x === 4
+    const supportedDimensions = state.dimensions.x === 4
       && state.dimensions.y === 4
-      && state.dimensions.z === 4
-      && analyzeFourByFour(state).reductionReady;
+      && state.dimensions.z === 4;
+    if (!supportedDimensions || !analyzeFourByFour(state).reductionReady) return false;
+    return classifyReducedParity(extractFourByFourCoordinates(state)).parityFree;
   }
 
   async solve(state: PuzzleState): Promise<SolverResult> {
@@ -60,7 +63,17 @@ export class ReducedFourByFourSolver implements PuzzleSolver {
     }
     if (!analysis.reductionReady) {
       throw new ReducedFourByFourSolverError(
-        `The full 4×4 reduction solver is not complete. Current state has ${analysis.pairedEdgeCount}/12 paired edges and ${analysis.centersSolved ? 'solved' : 'unsolved'} centers.`,
+        `The reduced-state finisher requires solved centers and 12 paired dedges. Current state has ${analysis.pairedEdgeCount}/12 paired edges and ${analysis.centersSolved ? 'solved' : 'unsolved'} centers.`,
+      );
+    }
+
+    const parity = classifyReducedParity(extractFourByFourCoordinates(state));
+    if (!parity.parityFree) {
+      const required = parity.kind === 'oll-and-pll'
+        ? 'OLL and PLL parity corrections'
+        : `${parity.kind.toUpperCase()} parity correction`;
+      throw new ReducedFourByFourSolverError(
+        `The reduced 4×4 state requires ${required} before the 3×3 finisher can run.`,
       );
     }
 

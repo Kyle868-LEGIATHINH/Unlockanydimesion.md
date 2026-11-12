@@ -5,7 +5,7 @@ describe('universal puzzle profiles', () => {
   it('selects verified solver strategies only for implemented dimensions', () => {
     expect(createPuzzleProfile({ x: 2, y: 2, z: 2 }).solver.availability).toBe('verified');
     expect(createPuzzleProfile({ x: 3, y: 3, z: 3 }).solver.availability).toBe('verified');
-    expect(createPuzzleProfile({ x: 4, y: 4, z: 4 }).solver.availability).toBe('in-progress');
+    expect(createPuzzleProfile({ x: 4, y: 4, z: 4 }).solver.availability).toBe('verified');
     expect(createPuzzleProfile({ x: 5, y: 5, z: 5 }).solver.availability).toBe('not-implemented');
     expect(createPuzzleProfile({ x: 2, y: 3, z: 4 }).solver.availability).toBe('not-implemented');
   });

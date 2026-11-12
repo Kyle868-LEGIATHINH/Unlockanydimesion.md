@@ -42,7 +42,7 @@ function solverProfile(dimensions: PuzzleDimensions): PuzzleProfile['solver'] {
     return { availability: 'verified', strategy: 'Kociemba two-phase search' };
   }
   if (uniform && dimensions.x === 4) {
-    return { availability: 'in-progress', strategy: 'Centers + wing pairing + parity + 3×3 reduction' };
+    return { availability: 'verified', strategy: 'Centers + wing pairing + parity correction + 3×3 reduction' };
   }
   if (uniform && dimensions.x > 4) {
     return { availability: 'not-implemented', strategy: 'Planned generalized reduction' };

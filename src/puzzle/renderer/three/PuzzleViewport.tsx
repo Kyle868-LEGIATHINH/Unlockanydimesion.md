@@ -15,6 +15,8 @@ import type {
   PuzzleTransition,
   Vector3Int,
 } from '../../core/types';
+import { createPuzzleLights } from './puzzleLighting';
+import { applyUniformVertexColor } from './vertexColors';
 
 export interface RenderMetrics {
   readonly fps: number;
@@ -26,6 +28,8 @@ export interface RenderMetrics {
   readonly measuredAt: number;
 }
 
+export type RendererStatus = 'initializing' | 'ready' | 'lost' | 'failed';
+
 interface PuzzleViewportProps {
   readonly state: PuzzleState;
   readonly transition?: PuzzleTransition;
@@ -33,6 +37,10 @@ interface PuzzleViewportProps {
   readonly onAnimationStart?: () => void;
   readonly onAnimationComplete?: (synchronized: boolean) => void;
   readonly onMetrics?: (metrics: RenderMetrics) => void;
+  readonly onRendererStatusChange?: (
+    status: RendererStatus,
+    synchronized: boolean,
+  ) => void;
   readonly onMoveIntent?: (move: PuzzleMove) => boolean | void;
   readonly interactionEnabled?: boolean;
   readonly className?: string;
@@ -90,6 +98,7 @@ interface SceneRuntime {
   gesture?: LayerDragGesture;
   feedbackKey?: string;
   feedbackTimeout?: ReturnType<typeof setTimeout>;
+  contextLost: boolean;
 }
 
 const CUBIE_SIZE = 0.92;
@@ -142,18 +151,6 @@ function orientSticker(mesh: THREE.Object3D, face: Face): void {
   }
 }
 
-function colorGeometry(geometry: THREE.BufferGeometry, color: string): void {
-  const vertexCount = geometry.getAttribute('position').count;
-  const value = new THREE.Color(color);
-  const colors = new Float32Array(vertexCount * 3);
-  for (let index = 0; index < vertexCount; index += 1) {
-    colors[index * 3] = value.r;
-    colors[index * 3 + 1] = value.g;
-    colors[index * 3 + 2] = value.b;
-  }
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-}
-
 function cubieGeometryKey(cubie: Cubie): string {
   return cubie.stickers
     .map((sticker) => `${sticker.localFace}:${sticker.color}`)
@@ -167,7 +164,7 @@ function getCubieGeometry(runtime: SceneRuntime, cubie: Cubie): THREE.BufferGeom
   if (cached) return cached;
 
   const body = runtime.bodyGeometry.clone();
-  colorGeometry(body, '#090d14');
+  applyUniformVertexColor(body, '#090d14');
   const geometries: THREE.BufferGeometry[] = [body];
   cubie.stickers.forEach((sticker) => {
     const geometry = runtime.stickerGeometry.clone();
@@ -175,7 +172,7 @@ function getCubieGeometry(runtime: SceneRuntime, cubie: Cubie): THREE.BufferGeom
     orientSticker(transform, sticker.localFace);
     transform.updateMatrix();
     geometry.applyMatrix4(transform.matrix);
-    colorGeometry(geometry, FACE_COLORS[sticker.color]);
+    applyUniformVertexColor(geometry, FACE_COLORS[sticker.color]);
     geometries.push(geometry);
   });
   const merged = mergeGeometries(geometries, false);
@@ -416,6 +413,7 @@ export function PuzzleViewport({
   onAnimationStart,
   onAnimationComplete,
   onMetrics,
+  onRendererStatusChange,
   onMoveIntent,
   interactionEnabled = true,
   className,
@@ -423,17 +421,32 @@ export function PuzzleViewport({
   const containerRef = useRef<HTMLDivElement>(null);
   const runtimeRef = useRef<SceneRuntime | undefined>(undefined);
   const [interactionFeedback, setInteractionFeedback] = useState<InteractionFeedback>();
+  const [rendererStatus, setRendererStatus] = useState<RendererStatus>('initializing');
+  const [rendererError, setRendererError] = useState<string>();
+  const [runtimeGeneration, setRuntimeGeneration] = useState(0);
   const callbacksRef = useRef({
     onAnimationComplete,
     onMetrics,
+    onRendererStatusChange,
     onMoveIntent,
     interactionEnabled,
   });
   callbacksRef.current = {
     onAnimationComplete,
     onMetrics,
+    onRendererStatusChange,
     onMoveIntent,
     interactionEnabled,
+  };
+
+  const reportRendererStatus = (
+    status: RendererStatus,
+    synchronized: boolean,
+    error?: string,
+  ) => {
+    setRendererStatus(status);
+    setRendererError(error);
+    callbacksRef.current.onRendererStatusChange?.(status, synchronized);
   };
 
   useEffect(() => {
@@ -445,10 +458,21 @@ export function PuzzleViewport({
     scene.fog = new THREE.FogExp2('#080b12', 0.018);
 
     const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      powerPreference: 'high-performance',
-    });
+    reportRendererStatus('initializing', false);
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: 'high-performance',
+      });
+    } catch (error) {
+      reportRendererStatus(
+        'failed',
+        false,
+        error instanceof Error ? error.message : String(error),
+      );
+      return undefined;
+    }
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
@@ -463,15 +487,8 @@ export function PuzzleViewport({
     controls.enablePan = true;
     controls.zoomToCursor = true;
 
-    scene.add(new THREE.HemisphereLight('#b9d6ff', '#111827', 1.7));
-    const keyLight = new THREE.DirectionalLight('#ffffff', 3.2);
-    keyLight.position.set(8, 12, 10);
-    keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(1024, 1024);
-    scene.add(keyLight);
-    const rimLight = new THREE.DirectionalLight('#4f8cff', 2.4);
-    rimLight.position.set(-10, 3, -8);
-    scene.add(rimLight);
+    const lights = createPuzzleLights();
+    scene.add(lights.hemisphere, lights.key, lights.rim);
 
     const grid = new THREE.GridHelper(80, 80, '#20324e', '#111827');
     grid.position.y = -Math.max(2.2, state.dimensions.y / 2 + 1.3);
@@ -517,10 +534,14 @@ export function PuzzleViewport({
       cubieGeometries,
       rendererName: detectRenderer(renderer),
       frameRequest: 0,
+      // A newly mounted viewport is built from the current state, so an existing
+      // transition has already been consumed and must not replay from its before-state.
+      lastTransitionId: transition?.id,
       frameCount: 0,
       frameWindowStartedAt: performance.now(),
       latestFps: 0,
       currentState: state,
+      contextLost: false,
     };
     runtime.raycaster.layers.set(1);
     runtimeRef.current = runtime;
@@ -536,6 +557,46 @@ export function PuzzleViewport({
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(container);
     resize();
+
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      if (runtime.contextLost) return;
+      runtime.contextLost = true;
+      cancelAnimationFrame(runtime.frameRequest);
+      resetRuntimeGesture(runtime);
+      setHoveredSticker(runtime, undefined);
+      controls.enabled = false;
+      if (runtime.animation) {
+        completeAnimation(runtime);
+        callbacksRef.current.onAnimationComplete?.(false);
+      }
+      reportRendererStatus('lost', false);
+    };
+
+    const onContextRestored = () => {
+      if (!runtime.contextLost) return;
+      try {
+        runtime.contextLost = false;
+        rebuildPuzzle(runtime, runtime.currentState);
+        resize();
+        renderer.render(scene, camera);
+        const synchronized = validateRenderSynchronization(runtime, runtime.currentState);
+        controls.enabled = callbacksRef.current.interactionEnabled;
+        runtime.frameCount = 0;
+        runtime.frameWindowStartedAt = performance.now();
+        reportRendererStatus('ready', synchronized);
+        runtime.frameRequest = requestAnimationFrame(renderFrame);
+      } catch (error) {
+        runtime.contextLost = true;
+        reportRendererStatus(
+          'failed',
+          false,
+          error instanceof Error ? error.message : String(error),
+        );
+      }
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost);
+    renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
 
     const publishFeedback = (
       key: string,
@@ -733,6 +794,7 @@ export function PuzzleViewport({
     renderer.domElement.addEventListener('pointerleave', clearHover);
 
     const renderFrame = (now: number) => {
+      if (runtime.contextLost) return;
       const animation = runtime.animation;
       if (animation) {
         const elapsed = now - animation.startedAt;
@@ -746,8 +808,19 @@ export function PuzzleViewport({
         }
       }
 
-      controls.update();
-      renderer.render(scene, camera);
+      try {
+        controls.update();
+        renderer.render(scene, camera);
+      } catch (error) {
+        runtime.contextLost = true;
+        controls.enabled = false;
+        reportRendererStatus(
+          'failed',
+          false,
+          error instanceof Error ? error.message : String(error),
+        );
+        return;
+      }
       runtime.frameCount += 1;
       const windowDuration = now - runtime.frameWindowStartedAt;
       if (windowDuration >= 1000) {
@@ -765,9 +838,10 @@ export function PuzzleViewport({
           measuredAt: Date.now(),
         });
       }
-      runtime.frameRequest = requestAnimationFrame(renderFrame);
+      if (!runtime.contextLost) runtime.frameRequest = requestAnimationFrame(renderFrame);
     };
     runtime.frameRequest = requestAnimationFrame(renderFrame);
+    reportRendererStatus('ready', validateRenderSynchronization(runtime, state));
 
     const preventContextMenu = (event: MouseEvent) => event.preventDefault();
     renderer.domElement.addEventListener('contextmenu', preventContextMenu);
@@ -783,6 +857,8 @@ export function PuzzleViewport({
       renderer.domElement.removeEventListener('lostpointercapture', cancelGesture, true);
       renderer.domElement.removeEventListener('pointerleave', clearHover);
       renderer.domElement.removeEventListener('contextmenu', preventContextMenu);
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       controls.dispose();
       bodyGeometry.dispose();
       stickerGeometry.dispose();
@@ -797,11 +873,16 @@ export function PuzzleViewport({
     };
     // The scene is intentionally constructed once; state updates use the synchronization effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [runtimeGeneration]);
 
   useEffect(() => {
     const runtime = runtimeRef.current;
     if (!runtime) return;
+    if (runtime.contextLost) {
+      runtime.currentState = state;
+      if (transition) runtime.lastTransitionId = transition.id;
+      return;
+    }
     if (!interactionEnabled) {
       resetRuntimeGesture(runtime);
       setHoveredSticker(runtime, undefined);
@@ -829,6 +910,36 @@ export function PuzzleViewport({
         >
           <span />
           {interactionFeedback.message}
+        </div>
+      )}
+      {rendererStatus !== 'ready' && (
+        <div className="viewport-renderer-fallback" role="alert" aria-live="assertive">
+          <strong>
+            {rendererStatus === 'lost'
+              ? '3D graphics context lost'
+              : rendererStatus === 'failed'
+                ? '3D renderer unavailable'
+                : 'Initializing 3D renderer'}
+          </strong>
+          <p>
+            {rendererStatus === 'lost'
+              ? 'The logical puzzle state is safe. Waiting for the browser to restore WebGL.'
+              : rendererStatus === 'failed'
+                ? `The logical puzzle remains available without the 3D view.${rendererError ? ` ${rendererError}` : ''}`
+                : 'Preparing the WebGL scene from the current logical puzzle state.'}
+          </p>
+          {rendererStatus === 'failed' && (
+            <button
+              type="button"
+              onClick={() => {
+                setRendererStatus('initializing');
+                setRendererError(undefined);
+                setRuntimeGeneration((generation) => generation + 1);
+              }}
+            >
+              Retry 3D renderer
+            </button>
+          )}
         </div>
       )}
       <div className="viewport-help" aria-hidden="true">

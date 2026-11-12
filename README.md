@@ -6,11 +6,13 @@ NEXUS is a TypeScript/React engineering application for discrete Rubik's Cube an
 
 ## Current verified delivery
 
-The complete 3×3 workflow is implemented:
+The complete 2×2, 3×3, and 4×4 workflows are implemented:
 
 > Create → Scramble → Solve (two-phase worker) → Independently verify → Animate → Solved
 
-Puzzle generation, rendering, legal movement, and solving are separate capabilities. Generic cubes and cuboids can be generated and manipulated; only 3×3×3 currently has a verified solver.
+Puzzle generation, rendering, legal movement, and solving are separate capabilities. Generic cubes and cuboids can be generated and manipulated. The verified 4×4 solver composes center solving, 12-dedge wing pairing, explicit OLL/PLL parity classification and correction, a reduced 3×3 finish, and one final independent replay from the original scramble.
+
+5×5 reduction is in progress: its piece/action coordinates and complete nine-stage solver for all 54 centers are verified, but wings, parity, and full solving are not implemented.
 
 ## Run
 
@@ -29,6 +31,7 @@ npm install --cache /private/var/folders/54/dcdk3rd952z0cfk6nsm1kcvr0000gn/T/ope
 
 ```bash
 npm test
+npm run soak:4x4
 npm run typecheck
 npm run build
 npm run budget:check
@@ -42,16 +45,24 @@ npm run budget:check
 | Independent visible cubies and stickers | Completed |
 | Integer state and discrete orientations | Completed |
 | Pivot-based Three.js layer animation | Completed |
+| WebGL context recovery and accessible fallback | Completed and browser-verified |
 | Cuboid-aware legal layer moves | Completed |
 | Scramble, reset, undo, redo, algorithms | Completed |
 | 3×3 Kociemba two-phase solve in worker | Completed |
 | Independent solution verification | Completed |
 | Solution transport/playback | Completed |
 | 2×2 exact corner solver | Completed and independently verified |
-| 4×4 piece analysis and reduced-state finisher | Partial; full reduction/parity solver not implemented |
+| 4×4 centers + 12-dedge wing pairing in worker | Completed and independently replay-verified |
+| 4×4 parity handling + full solve orchestration | Completed and browser-verified |
+| 4×4 reduced-state finisher | Completed for parity-free reduced states |
 | 5×5–7×7 generation, moves, rendering, validation | Implemented and regression-tested |
+| 5×5 coordinate/action foundation | Completed and independently transform-verified |
+| 5×5 x-center orbit solving | Completed and replay-verified |
+| 5×5 fixed-frame + T-center solving | Completed and replay-verified |
+| Full 5×5 center solving | Completed and independently replay-verified |
+| Full 5×5 solving | In Progress |
 | General cuboid solvers | Not Started |
 | Direct pointer layer dragging | Completed |
 | Tauri/macOS packaging | Not Started |
 
-See [`handoff/IMPLEMENTATION_STATUS.md`](handoff/IMPLEMENTATION_STATUS.md) and [`handoff/ENGINEERING_CONTINUITY.md`](handoff/ENGINEERING_CONTINUITY.md) for exact continuation context.
+See [`CODEX_START_HERE.md`](CODEX_START_HERE.md) for the authoritative continuation point and [`docs/algorithms/FOUR_BY_FOUR_REDUCTION.md`](docs/algorithms/FOUR_BY_FOUR_REDUCTION.md) for the current reduction design.

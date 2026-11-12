@@ -1,17 +1,24 @@
 # Next Session Prompt
 
-You are continuing **NEXUS — UNIVERSAL RUBIK SOLVER** in the existing repository `/Users/giathinh/WebstormProjects/SolveRubik`.
+Continue NEXUS in `/Users/giathinh/WebstormProjects/SolveRubik`. Start from the local checkpoint commit containing this file. Do not start over, reset, clean, checkout, stash, or discard any tracked or untracked file.
 
-You are **not** starting a new project. First read:
+Read, in order:
 
-1. `handoff/ENGINEERING_CONTINUITY.md`
-2. `handoff/PROJECT_CONTEXT.md`
-3. `handoff/ARCHITECTURE.md`
-4. `handoff/IMPLEMENTATION_STATUS.md`
-5. `handoff/KNOWN_ISSUES.md`
-6. `handoff/TEST_REPORT.md`
+1. `CODEX_START_HERE.md`
+2. `handoff/STOP_POINT.md`
+3. `handoff/IMPLEMENTATION_STATUS.md`
+4. `handoff/TEST_REPORT.md`
+5. `docs/algorithms/FIVE_BY_FIVE_REDUCTION.md`
 
-Then run:
+Then inspect:
+
+```text
+src/puzzle/solver/five-by-five/wingPairPhase.ts
+tests/fiveByFiveWingPairPhase.test.ts
+src/puzzle/solver/five-by-five/FiveByFiveCenterSolver.ts
+```
+
+Run:
 
 ```bash
 npm test
@@ -19,33 +26,27 @@ npm run typecheck
 npm run build
 ```
 
+Expected checkpoint result before any fix:
+
+- `npm test`: 27 files, 118 passed, 1 failed.
+- Failure: seed 8 in `fiveByFiveWingPairPhase.test.ts`.
+- Exact error: last-two search exhausted 66 canonical setups through depth 7; 864 pairing macros, 1,160 finish macros.
+- Canonical state: `AABCBCDDEFGHEFGHIIJKJKLL|FBCDEAGHIJKL`.
+- `npm run typecheck`: PASS.
+- `npm run build`: PASS, Vite 8.3.7 / 2,111 modules; existing >500 kB warning only.
+
+Important diagnostic state:
+
+- The test loop is temporarily `for (let seed = 8; seed <= 8; seed += 1)` to isolate the blocker.
+- Seeds 1–7 were observed passing before narrowing the loop.
+- All 54 centers are already solved and verified; do not alter or weaken those invariants.
+- Reduced-edge pairing means both wings must match the midge identity in each edge slot.
+- The partial wing implementation must remain unverified until the complete 1–20 regression passes.
+
 ## Exact next task
 
-First execute the browser acceptance checkpoint in `handoff/STOP_POINT.md` for the implemented U/D center-pair worker/UI integration. Do not begin new search code until that exact integration is verified. Then implement phase-2 U/D color separation while preserving the phase-1 invariant.
+Add a bounded 5×5-specific last-two macro/algorithm class that solves the exact seed-8 canonical state while preserving all 54 centers. Prefer targeted macro generation or canonical-state reasoning over increasing an unbounded beam/depth.
 
-### Requirements
+After seed 8 passes, restore the test loop to seeds 1–20, add/retain seed 8 as an explicit regression, and run `npm test`, `npm run typecheck`, and `npm run build`. Do not begin frame-aware midge orientation, parity, reduced finishing, worker integration, UI integration, or full-solver claims before identity pairing is green.
 
-- Classify all 8 corners, 24 centers, and 24 wing pieces from universal cubie state.
-- Define stable center/wing coordinates and test every legal outer and inner-slice move against NEXUS state.
-- Validate color counts, piece uniqueness, corner twist, wing pairing, and reachable permutation/parity constraints.
-- Implement center solving, then wing pairing, preserving completed reduction stages.
-- Detect and solve 4×4 OLL and PLL parity explicitly.
-- Produce a real reduced 3×3 state only after centers and dedges satisfy reduction invariants.
-- Reuse the verified 3×3 solver through a documented adapter where mathematically valid.
-- Run expensive reduction/search work in a Web Worker.
-- Convert all reduction and parity algorithms into existing typed `PuzzleMove` values, including inner layers.
-- Run the complete result through `verifySolution` from the original 4×4 state.
-- Add deterministic stage tests and random legal scramble verification.
-- Update all affected handoff documents and test results.
-
-### Acceptance criteria
-
-1. Piece classification and move-coordinate tests cover all 36 basic outer/inner turns.
-2. Centers solve to six uniform, correctly placed 2×2 groups.
-3. Every pair of wings forms a valid dedge before 3×3 reduction.
-4. OLL and PLL parity cases are detected and corrected, not ignored.
-5. Multiple deterministic legal 4×4 scrambles independently replay to solved.
-6. Search never blocks the main thread.
-7. Browser playback ends `SOLVED`, `COMPLETED`, and `SYNCED`.
-8. `npm test`, `npm run typecheck`, and `npm run build` pass.
-9. Existing 2×2, 3×3, and direct-interaction regressions remain green.
+Repository checkpoint: branch `main`; parent `b62b33fe68420df418c03e8f06d84debe5454ae1`; current HEAD is the local `checkpoint: save NEXUS development progress` commit containing this file. No remote/upstream exists and nothing was pushed. Four `.idea/` metadata files remain intentionally untracked; no project changes should be staged or uncommitted. Pre-commit `git diff --check` passed.

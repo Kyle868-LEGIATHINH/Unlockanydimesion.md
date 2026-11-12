@@ -1,6 +1,7 @@
 import {
   Box,
   CheckCircle2,
+  Clipboard,
   Grid3X3,
   Layers3,
   Redo2,
@@ -8,6 +9,7 @@ import {
   Shuffle,
   SlidersHorizontal,
   Undo2,
+  X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { PuzzleController } from '../app/usePuzzleController';
@@ -26,11 +28,22 @@ export function PuzzleStudioPage({ controller }: { controller: PuzzleController 
   const [axis, setAxis] = useState<Axis>('x');
   const [layers, setLayers] = useState('2');
   const [error, setError] = useState('');
+  const [customScramble, setCustomScramble] = useState('');
+  const [customResult, setCustomResult] = useState<{
+    tone: 'success' | 'error' | 'info';
+    message: string;
+    normalized?: string;
+    moveCount?: number;
+  }>();
 
   useEffect(() => {
     setDimensions(controller.puzzle.dimensions);
     setLayers(String(Math.max(0, controller.puzzle.dimensions[axis] - 1)));
   }, [axis, controller.puzzle.dimensions]);
+
+  useEffect(() => {
+    setCustomResult(undefined);
+  }, [controller.puzzle.dimensions]);
 
   const stateKey = useMemo(() => puzzleStateKey(controller.puzzle), [controller.puzzle]);
   const stickerCount = useMemo(
@@ -65,6 +78,62 @@ export function PuzzleStudioPage({ controller }: { controller: PuzzleController 
       setError('');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
+    }
+  };
+
+  const validateCustom = () => {
+    try {
+      const validated = controller.validateCustomScramble(customScramble);
+      setCustomResult({
+        tone: validated.moves.length > 0 ? 'success' : 'info',
+        message: validated.moves.length > 0
+          ? `Valid for ${formatDimensions(controller.puzzle.dimensions)}. State was not modified.`
+          : 'The input is empty. Add at least one move before applying.',
+        normalized: validated.normalized,
+        moveCount: validated.moves.length,
+      });
+    } catch (caught) {
+      setCustomResult({
+        tone: 'error',
+        message: caught instanceof Error ? caught.message : String(caught),
+      });
+    }
+  };
+
+  const applyCustom = () => {
+    try {
+      const validated = controller.applyCustomScramble(customScramble);
+      setCustomResult({
+        tone: 'success',
+        message: 'Scramble applied through the NEXUS Move Engine and recorded in history.',
+        normalized: validated.normalized,
+        moveCount: validated.moves.length,
+      });
+    } catch (caught) {
+      setCustomResult({
+        tone: 'error',
+        message: caught instanceof Error ? caught.message : String(caught),
+      });
+    }
+  };
+
+  const copyCustom = async () => {
+    const value = customResult?.normalized || customScramble;
+    try {
+      await navigator.clipboard.writeText(value);
+      setCustomResult((current) => ({
+        tone: 'info',
+        message: 'Scramble copied to the clipboard.',
+        normalized: current?.normalized,
+        moveCount: current?.moveCount,
+      }));
+    } catch {
+      setCustomResult((current) => ({
+        tone: 'error',
+        message: 'Clipboard access is unavailable in this browser context.',
+        normalized: current?.normalized,
+        moveCount: current?.moveCount,
+      }));
     }
   };
 
@@ -180,6 +249,68 @@ export function PuzzleStudioPage({ controller }: { controller: PuzzleController 
             </div>
           </Panel>
 
+          <Panel eyebrow="SCRAMBLE INPUT" title="Custom Scramble">
+            <label className="custom-scramble-editor">
+              <span>Paste a complete move sequence</span>
+              <textarea
+                value={customScramble}
+                onChange={(event) => {
+                  setCustomScramble(event.target.value);
+                  setCustomResult(undefined);
+                }}
+                placeholder={controller.puzzle.dimensions.x >= 4
+                  ? "Rw U2 Fw' R2 Uw B' X[1]2"
+                  : "R U R' U' F2 Rw x'"}
+                spellCheck={false}
+                rows={4}
+                aria-label="Custom scramble notation"
+              />
+            </label>
+            <p className="field-hint">
+              Supports face turns, Rw-style wide turns, x/y/z rotations, odd-cube M/E/S slices, and explicit X[1] layers. Every token is checked before state changes.
+            </p>
+            <div className="custom-scramble-actions">
+              <Button
+                variant="primary"
+                onClick={applyCustom}
+                disabled={!customScramble.trim() || controller.isAnimating}
+              >
+                <Shuffle size={15} /> Apply Scramble
+              </Button>
+              <Button onClick={validateCustom} disabled={!customScramble.trim()}>
+                <CheckCircle2 size={15} /> Validate
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setCustomScramble('');
+                  setCustomResult(undefined);
+                }}
+                disabled={!customScramble}
+              >
+                <X size={15} /> Clear
+              </Button>
+              <Button variant="ghost" onClick={copyCustom} disabled={!customScramble.trim()}>
+                <Clipboard size={15} /> Copy
+              </Button>
+            </div>
+            {customResult && (
+              <div className={`custom-scramble-result custom-scramble-result--${customResult.tone}`} role="status">
+                <strong>{customResult.message}</strong>
+                {customResult.moveCount !== undefined && (
+                  <span>{customResult.moveCount} move{customResult.moveCount === 1 ? '' : 's'}</span>
+                )}
+                {customResult.normalized && (
+                  <code>{customResult.normalized}</code>
+                )}
+              </div>
+            )}
+            <div className="custom-scramble-capability">
+              <span>SCRAMBLE</span><strong>ACCEPTED AFTER VALIDATION</strong>
+              <span>SOLVER</span><strong>{controller.solverSupported ? 'SUPPORTED FOR RESULTING PROFILE' : 'NOT CURRENTLY SUPPORTED'}</strong>
+            </div>
+          </Panel>
+
           <Panel eyebrow="STATE INSPECTOR" title="Logical state">
             <dl className="technical-list">
               <div><dt>Dimensions</dt><dd>{formatDimensions(controller.puzzle.dimensions)}</dd></div>
@@ -197,7 +328,9 @@ export function PuzzleStudioPage({ controller }: { controller: PuzzleController 
             </dl>
             <div className="state-hash">
               <span><Grid3X3 size={14} /> Canonical state key</span>
-              <code>{stateKey.slice(0, 92)}{stateKey.length > 92 ? '…' : ''}</code>
+              <code data-state-key={stateKey} title={stateKey}>
+                {stateKey.slice(0, 92)}{stateKey.length > 92 ? '…' : ''}
+              </code>
             </div>
           </Panel>
         </aside>

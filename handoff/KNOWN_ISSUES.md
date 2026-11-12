@@ -1,33 +1,26 @@
 # Known Issues and Limits
 
-Updated: 2026-11-09
+Updated: 2026-11-12
 
 ## Functional limits
 
-- Sticker dragging turns layers and empty-space dragging orbits. Physical macOS trackpad layer gestures have not yet been tested on hardware; browser mouse-pointer acceptance passed.
-- Complete solvers exist for 2×2×2 and 3×3×3. A 4×4 finisher works only after centers/wings are reduced and the projection has no unresolved parity; full 4×4 reduction is not implemented.
-- Generic cuboid legality models shape-preserving layer turns, not every real-world mechanism restriction.
-- Only visible surface cubies are represented; inert interior mechanism geometry is omitted.
-- Notation does not yet support wide-turn shorthand, cube rotations, slices by letter, grouping, repetition, or commutators. Unsupported tokens are rejected.
+- Verified complete solvers exist for 2×2×2, 3×3×3, and tested legal 4×4×4 Move Engine states.
+- Arbitrary imported or hand-edited 4×4 states do not yet have a complete reachability validator.
+- 5×5 has verified coordinates and a complete all-center solver. Wing pairing is partially implemented but fails deterministic seed 8 at 10/12 reduced edges; reduced-edge orientation, parity, and the full solve are not implemented. 6×6 and larger remain generation/rendering/movement only.
+- Generic cuboid legality models shape-preserving layer turns, not every physical mechanism restriction.
 - Puzzle state import/export UI is not implemented.
 - Tauri/macOS packaging is not configured.
 
 ## Quality limits
 
-- Pivot playback is browser-verified but does not yet have an automated WebGL lifecycle test.
-- Solver tests include a real non-trivial scramble and all 18 move mappings, but not a large random soak suite.
-- Very large rendering performance has not been measured on target hardware.
-- The renderer uses one group and one merged visual mesh per visible cubie. Instancing has not been benchmarked and must not break pivot interaction.
-- Session history uses localStorage rather than IndexedDB.
+- Full 4×4 verification includes a 256-case deterministic 40-move soak and 20 focused wing/parity states; broader generators and target hardware remain.
+- Reduction stages have timeouts but not cancellation/progress reporting.
+- WebGL context loss/restoration and route interruption are Chromium-tested, but Safari/Firefox lifecycle behavior and forced renderer-construction failure remain untested.
+- The renderer still emits a non-failing >500 kB chunk warning.
+- Larger rendering performance has not been measured on target hardware.
+- A simple Kociemba midge flip bit is not composable under the full independent-slice move set; 5×5 reduced-edge orientation needs an explicit center-frame-aware coordinate.
 
 ## Environment
 
-- The user's default npm cache contains root-owned files. Do not use `sudo` or change ownership automatically. Use the approved isolated cache command in `README.md`.
-- `npm audit` reports zero known vulnerabilities after upgrading to Vite 8 and Vitest 5.
-
-## Budget monitoring
-
-- Exact local GPT-5.6 Sol tokens are available from OpenCode statistics.
-- Exact AgentRouter USD spend is UNKNOWN.
-- The configured gateway `co.agentrouter.org` documents inference but no wallet/usage endpoint.
-- Do not send its credential to the unrelated `api.agentrouter.to` interface.
+- The user's default npm cache may contain root-owned files. Do not use `sudo` or change ownership automatically; use the isolated cache command in `README.md` if needed.
+- Exact AgentRouter USD spend remains unknown because the configured gateway exposes no documented billing endpoint.

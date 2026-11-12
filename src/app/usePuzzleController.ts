@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { RenderMetrics } from '../puzzle/renderer/three/PuzzleViewport';
+import type {
+  RendererStatus,
+  RenderMetrics,
+} from '../puzzle/renderer/three/PuzzleViewport';
 import {
   clonePuzzleState,
   createSolvedPuzzle,
@@ -14,13 +17,25 @@ import type {
   PuzzleTransition,
 } from '../puzzle/core/types';
 import { applyMove, applyMoves, inverseMove } from '../puzzle/moves/moveEngine';
-import { formatAlgorithm, formatMove, parseAlgorithm } from '../puzzle/moves/notation';
+import {
+  createMoveHistory,
+  recordMoves,
+  redoHistory,
+  undoHistory,
+} from '../puzzle/moves/moveHistory';
+import {
+  formatAlgorithm,
+  formatMove,
+  parseAlgorithm,
+  parseAndValidateAlgorithm,
+} from '../puzzle/moves/notation';
+import type { ValidatedAlgorithm } from '../puzzle/moves/notation';
 import { generateScramble } from '../puzzle/scramble/generateScramble';
 import type { SolverResult } from '../puzzle/solver/interfaces/Solver';
 import type { PuzzleSolver } from '../puzzle/solver/interfaces/Solver';
-import { ReducedFourByFourSolver } from '../puzzle/solver/four-by-four/ReducedFourByFourSolver';
+import { FourByFourSolver } from '../puzzle/solver/four-by-four/FourByFourSolver';
 import { FourByFourReductionService } from '../puzzle/solver/four-by-four/FourByFourReductionService';
-import type { CenterPairStageResult } from '../puzzle/solver/four-by-four/FourByFourReductionService';
+import type { ReductionStageResult } from '../puzzle/solver/four-by-four/FourByFourReductionService';
 import { TwoByTwoSolver } from '../puzzle/solver/two-by-two/TwoByTwoSolver';
 import { ThreeByThreeSolver } from '../puzzle/solver/three-by-three/ThreeByThreeSolver';
 import { validatePuzzleState } from '../puzzle/validation/validatePuzzle';
@@ -52,13 +67,14 @@ export interface SolutionSession {
 export interface MoveLogEntry {
   readonly id: number;
   readonly notation: string;
-  readonly source: 'manual' | 'scramble' | 'algorithm' | 'undo' | 'redo' | 'solution' | 'reduction';
+  readonly source: 'manual' | 'scramble' | 'custom-scramble' | 'algorithm' | 'undo' | 'redo' | 'solution' | 'reduction';
   readonly timestamp: number;
 }
 
 export interface ReductionStageStatus {
-  readonly status: 'idle' | 'running' | 'completed' | 'error';
-  readonly result?: CenterPairStageResult;
+  readonly status: 'idle' | 'running' | 'applying' | 'completed' | 'error';
+  readonly stage?: 'ud-pair' | 'ud-separation' | 'fb-pair' | 'remaining-centers' | 'wing-pair' | 'parity';
+  readonly result?: ReductionStageResult;
   readonly error?: string;
 }
 
@@ -84,16 +100,17 @@ export function usePuzzleController() {
   const puzzleRef = useRef(puzzle);
   const [transition, setTransition] = useState<PuzzleTransition>();
   const transitionId = useRef(1);
-  const [undoStack, setUndoStack] = useState<readonly PuzzleMove[]>([]);
-  const [redoStack, setRedoStack] = useState<readonly PuzzleMove[]>([]);
+  const [moveHistory, setMoveHistory] = useState(createMoveHistory);
   const [moveLog, setMoveLog] = useState<readonly MoveLogEntry[]>([]);
   const moveLogId = useRef(1);
   const [lastScramble, setLastScramble] = useState('');
   const [isAnimating, setIsAnimating] = useState(false);
   const animatingRef = useRef(false);
   const animationFallback = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const animationWaiter = useRef<(() => void) | undefined>(undefined);
   const [animationDurationMs, setAnimationDurationState] = useState(readAnimationDuration);
   const [renderMetrics, setRenderMetrics] = useState<RenderMetrics>();
+  const [rendererStatus, setRendererStatus] = useState<RendererStatus>('initializing');
   const [sceneSynchronized, setSceneSynchronized] = useState(true);
   const [solution, setSolution] = useState<SolutionSession>({
     status: 'idle',
@@ -106,9 +123,9 @@ export function usePuzzleController() {
   if (!reductionServiceRef.current) {
     reductionServiceRef.current = new FourByFourReductionService();
   }
-  const reducedFourByFourSolverRef = useRef<ReducedFourByFourSolver | undefined>(undefined);
-  if (!reducedFourByFourSolverRef.current) {
-    reducedFourByFourSolverRef.current = new ReducedFourByFourSolver();
+  const fourByFourSolverRef = useRef<FourByFourSolver | undefined>(undefined);
+  if (!fourByFourSolverRef.current) {
+    fourByFourSolverRef.current = new FourByFourSolver();
   }
   const twoByTwoSolverRef = useRef<TwoByTwoSolver | undefined>(undefined);
   if (!twoByTwoSolverRef.current) twoByTwoSolverRef.current = new TwoByTwoSolver();
@@ -127,10 +144,12 @@ export function usePuzzleController() {
 
   useEffect(() => () => {
     reductionServiceRef.current?.dispose();
-    reducedFourByFourSolverRef.current?.dispose();
+    fourByFourSolverRef.current?.dispose();
     twoByTwoSolverRef.current?.dispose();
     solverRef.current?.dispose();
     if (animationFallback.current) clearTimeout(animationFallback.current);
+    animationWaiter.current?.();
+    animationWaiter.current = undefined;
   }, []);
 
   const appendMoveLog = useCallback((
@@ -158,6 +177,17 @@ export function usePuzzleController() {
     setReductionStage({ status: 'idle' });
   }, []);
 
+  const resolveAnimationWaiter = useCallback(() => {
+    const resolve = animationWaiter.current;
+    animationWaiter.current = undefined;
+    resolve?.();
+  }, []);
+
+  const waitForAnimationCompletion = useCallback(() => new Promise<void>((resolve) => {
+    animationWaiter.current?.();
+    animationWaiter.current = resolve;
+  }), []);
+
   const startAnimationFallback = useCallback(() => {
     animatingRef.current = true;
     setIsAnimating(true);
@@ -166,13 +196,18 @@ export function usePuzzleController() {
       animatingRef.current = false;
       setIsAnimating(false);
       animationFallback.current = undefined;
+      resolveAnimationWaiter();
     }, animationDurationMs + 180);
-  }, [animationDurationMs]);
+  }, [animationDurationMs, resolveAnimationWaiter]);
 
   const executeAnimatedMove = useCallback((
     move: PuzzleMove,
     source: MoveLogEntry['source'],
-    options: { preserveSolution?: boolean; trackUndo?: boolean } = {},
+    options: {
+      preserveSolution?: boolean;
+      preserveReduction?: boolean;
+      trackUndo?: boolean;
+    } = {},
   ): boolean => {
     if (animatingRef.current) return false;
     const before = puzzleRef.current;
@@ -190,11 +225,10 @@ export function usePuzzleController() {
     startAnimationFallback();
     appendMoveLog([move], before.dimensions, source);
     if (options.trackUndo !== false) {
-      setUndoStack((current) => [...current, move]);
-      setRedoStack([]);
+      setMoveHistory((current) => recordMoves(current, [move]));
     }
     if (!options.preserveSolution) invalidateSolution();
-    invalidateReductionStage();
+    if (!options.preserveReduction) invalidateReductionStage();
     return true;
   }, [appendMoveLog, invalidateReductionStage, invalidateSolution, startAnimationFallback]);
 
@@ -203,18 +237,18 @@ export function usePuzzleController() {
     puzzleRef.current = next;
     setPuzzle(next);
     setTransition(undefined);
-    setUndoStack([]);
-    setRedoStack([]);
+    setMoveHistory(createMoveHistory());
     setMoveLog([]);
     setLastScramble('');
     if (animationFallback.current) clearTimeout(animationFallback.current);
     animationFallback.current = undefined;
+    resolveAnimationWaiter();
     animatingRef.current = false;
     setIsAnimating(false);
     setSceneSynchronized(true);
     invalidateSolution();
     invalidateReductionStage();
-  }, [invalidateReductionStage, invalidateSolution]);
+  }, [invalidateReductionStage, invalidateSolution, resolveAnimationWaiter]);
 
   const resetPuzzle = useCallback(() => {
     createPuzzle(puzzleRef.current.dimensions);
@@ -223,23 +257,50 @@ export function usePuzzleController() {
   const executeBulk = useCallback((
     moves: readonly PuzzleMove[],
     source: MoveLogEntry['source'],
-  ) => {
-    if (animatingRef.current || moves.length === 0) return;
+  ): boolean => {
+    if (animatingRef.current || moves.length === 0) return false;
     const before = puzzleRef.current;
     const after = applyMoves(before, moves);
     puzzleRef.current = after;
     setPuzzle(after);
     setTransition(undefined);
-    setUndoStack((current) => [...current, ...moves]);
-    setRedoStack([]);
+    setMoveHistory((current) => recordMoves(current, moves));
     appendMoveLog(moves, before.dimensions, source);
     setSceneSynchronized(true);
     invalidateSolution();
     invalidateReductionStage();
+    return true;
   }, [appendMoveLog, invalidateReductionStage, invalidateSolution]);
 
+  const animateReductionResult = useCallback(async (
+    result: ReductionStageResult,
+    generation: number,
+    stage: NonNullable<ReductionStageStatus['stage']>,
+  ) => {
+    setReductionStage({ status: 'applying', stage, result });
+    for (const move of result.moves) {
+      if (generation !== reductionGeneration.current) return false;
+      const completion = waitForAnimationCompletion();
+      const accepted = executeAnimatedMove(move, 'reduction', {
+        preserveReduction: true,
+      });
+      if (!accepted) {
+        resolveAnimationWaiter();
+        throw new Error('Reduction playback was interrupted because the puzzle became busy.');
+      }
+      await completion;
+    }
+    if (puzzleStateKey(puzzleRef.current) !== puzzleStateKey(result.finalState)) {
+      throw new Error('Animated reduction playback diverged from the independently verified stage result.');
+    }
+    setReductionStage({ status: 'completed', stage, result });
+    return true;
+  }, [executeAnimatedMove, resolveAnimationWaiter, waitForAnimationCompletion]);
+
   const runFourByFourCenterPair = useCallback(async () => {
-    if (animatingRef.current || reductionStage.status === 'running') return;
+    if (animatingRef.current
+      || reductionStage.status === 'running'
+      || reductionStage.status === 'applying') return;
     const initial = clonePuzzleState(puzzleRef.current);
     if (initial.dimensions.x !== 4 || initial.dimensions.y !== 4 || initial.dimensions.z !== 4) {
       setReductionStage({ status: 'error', error: 'The center-pair stage supports 4×4×4 only.' });
@@ -248,21 +309,165 @@ export function usePuzzleController() {
     const initialKey = puzzleStateKey(initial);
     const generation = reductionGeneration.current + 1;
     reductionGeneration.current = generation;
-    setReductionStage({ status: 'running' });
+    setReductionStage({ status: 'running', stage: 'ud-pair' });
     try {
       const result = await reductionServiceRef.current!.solveUdCenterPair(initial);
       if (generation !== reductionGeneration.current
         || puzzleStateKey(puzzleRef.current) !== initialKey) return;
-      executeBulk(result.moves, 'reduction');
-      setReductionStage({ status: 'completed', result });
+      await animateReductionResult(result, generation, 'ud-pair');
     } catch (error) {
       if (generation !== reductionGeneration.current) return;
       setReductionStage({
         status: 'error',
+        stage: 'ud-pair',
         error: error instanceof Error ? error.message : String(error),
       });
     }
-  }, [executeBulk, reductionStage.status]);
+  }, [animateReductionResult, reductionStage.status]);
+
+  const runFourByFourCenterSeparation = useCallback(async () => {
+    if (animatingRef.current
+      || reductionStage.status === 'running'
+      || reductionStage.status === 'applying') return;
+    const initial = clonePuzzleState(puzzleRef.current);
+    if (initial.dimensions.x !== 4 || initial.dimensions.y !== 4 || initial.dimensions.z !== 4) {
+      setReductionStage({
+        status: 'error',
+        stage: 'ud-separation',
+        error: 'The center-separation stage supports 4×4×4 only.',
+      });
+      return;
+    }
+    const initialKey = puzzleStateKey(initial);
+    const generation = reductionGeneration.current + 1;
+    reductionGeneration.current = generation;
+    setReductionStage({ status: 'running', stage: 'ud-separation' });
+    try {
+      const result = await reductionServiceRef.current!.separateUdCenters(initial);
+      if (generation !== reductionGeneration.current
+        || puzzleStateKey(puzzleRef.current) !== initialKey) return;
+      await animateReductionResult(result, generation, 'ud-separation');
+    } catch (error) {
+      if (generation !== reductionGeneration.current) return;
+      setReductionStage({
+        status: 'error',
+        stage: 'ud-separation',
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }, [animateReductionResult, reductionStage.status]);
+
+  const runFourByFourFbPair = useCallback(async () => {
+    if (animatingRef.current
+      || reductionStage.status === 'running'
+      || reductionStage.status === 'applying') return;
+    const initial = clonePuzzleState(puzzleRef.current);
+    const initialKey = puzzleStateKey(initial);
+    const generation = reductionGeneration.current + 1;
+    reductionGeneration.current = generation;
+    setReductionStage({ status: 'running', stage: 'fb-pair' });
+    try {
+      const result = await reductionServiceRef.current!.groupFbCenters(initial);
+      if (generation !== reductionGeneration.current
+        || puzzleStateKey(puzzleRef.current) !== initialKey) return;
+      await animateReductionResult(result, generation, 'fb-pair');
+    } catch (error) {
+      if (generation !== reductionGeneration.current) return;
+      setReductionStage({
+        status: 'error',
+        stage: 'fb-pair',
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }, [animateReductionResult, reductionStage.status]);
+
+  const runFourByFourRemainingCenters = useCallback(async () => {
+    if (animatingRef.current
+      || reductionStage.status === 'running'
+      || reductionStage.status === 'applying') return;
+    const initial = clonePuzzleState(puzzleRef.current);
+    const initialKey = puzzleStateKey(initial);
+    const generation = reductionGeneration.current + 1;
+    reductionGeneration.current = generation;
+    setReductionStage({ status: 'running', stage: 'remaining-centers' });
+    try {
+      const result = await reductionServiceRef.current!.solveRemainingCenters(initial);
+      if (generation !== reductionGeneration.current
+        || puzzleStateKey(puzzleRef.current) !== initialKey) return;
+      await animateReductionResult(result, generation, 'remaining-centers');
+    } catch (error) {
+      if (generation !== reductionGeneration.current) return;
+      setReductionStage({
+        status: 'error',
+        stage: 'remaining-centers',
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }, [animateReductionResult, reductionStage.status]);
+
+  const runFourByFourWingPair = useCallback(async () => {
+    if (animatingRef.current
+      || reductionStage.status === 'running'
+      || reductionStage.status === 'applying') return;
+    const initial = clonePuzzleState(puzzleRef.current);
+    if (initial.dimensions.x !== 4 || initial.dimensions.y !== 4 || initial.dimensions.z !== 4) {
+      setReductionStage({
+        status: 'error',
+        stage: 'wing-pair',
+        error: 'The wing-pair stage supports 4×4×4 only.',
+      });
+      return;
+    }
+    const initialKey = puzzleStateKey(initial);
+    const generation = reductionGeneration.current + 1;
+    reductionGeneration.current = generation;
+    setReductionStage({ status: 'running', stage: 'wing-pair' });
+    try {
+      const result = await reductionServiceRef.current!.pairWings(initial);
+      if (generation !== reductionGeneration.current
+        || puzzleStateKey(puzzleRef.current) !== initialKey) return;
+      await animateReductionResult(result, generation, 'wing-pair');
+    } catch (error) {
+      if (generation !== reductionGeneration.current) return;
+      setReductionStage({
+        status: 'error',
+        stage: 'wing-pair',
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }, [animateReductionResult, reductionStage.status]);
+
+  const runFourByFourParityCorrection = useCallback(async () => {
+    if (animatingRef.current
+      || reductionStage.status === 'running'
+      || reductionStage.status === 'applying') return;
+    const initial = clonePuzzleState(puzzleRef.current);
+    if (initial.dimensions.x !== 4 || initial.dimensions.y !== 4 || initial.dimensions.z !== 4) {
+      setReductionStage({
+        status: 'error',
+        stage: 'parity',
+        error: 'The parity-correction stage supports 4×4×4 only.',
+      });
+      return;
+    }
+    const initialKey = puzzleStateKey(initial);
+    const generation = reductionGeneration.current + 1;
+    reductionGeneration.current = generation;
+    setReductionStage({ status: 'running', stage: 'parity' });
+    try {
+      const result = await reductionServiceRef.current!.correctParity(initial);
+      if (generation !== reductionGeneration.current
+        || puzzleStateKey(puzzleRef.current) !== initialKey) return;
+      await animateReductionResult(result, generation, 'parity');
+    } catch (error) {
+      if (generation !== reductionGeneration.current) return;
+      setReductionStage({
+        status: 'error',
+        stage: 'parity',
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }, [animateReductionResult, reductionStage.status]);
 
   const scramblePuzzle = useCallback((length = 25) => {
     const dimensions = puzzleRef.current.dimensions;
@@ -280,43 +485,71 @@ export function usePuzzleController() {
 
   const executeAlgorithm = useCallback((algorithm: string) => {
     const moves = parseAlgorithm(algorithm, puzzleRef.current.dimensions);
-    executeBulk(moves, 'algorithm');
+    return executeBulk(moves, 'algorithm');
+  }, [executeBulk]);
+
+  const validateCustomScramble = useCallback((algorithm: string): ValidatedAlgorithm => (
+    parseAndValidateAlgorithm(algorithm, puzzleRef.current)
+  ), []);
+
+  const applyCustomScramble = useCallback((algorithm: string): ValidatedAlgorithm => {
+    const validated = parseAndValidateAlgorithm(algorithm, puzzleRef.current);
+    if (validated.moves.length === 0) {
+      throw new Error('Enter at least one scramble move before applying it.');
+    }
+    const dimensions = puzzleRef.current.dimensions;
+    if (!executeBulk(validated.moves, 'custom-scramble')) {
+      throw new Error('The scramble cannot be applied while the puzzle is animating.');
+    }
+    setLastScramble(validated.normalized);
+    const record = createSessionRecord({
+      dimensions,
+      scramble: validated.normalized,
+    });
+    setHistory((current) => {
+      const next = [record, ...current].slice(0, 50);
+      saveSessionHistory(next);
+      return next;
+    });
+    return validated;
   }, [executeBulk]);
 
   const undo = useCallback(() => {
-    if (animatingRef.current || undoStack.length === 0) return;
-    const original = undoStack[undoStack.length - 1];
+    if (animatingRef.current) return;
+    const step = undoHistory(moveHistory);
+    if (!step) return;
+    const original = step.move;
     const inverse = inverseMove(original);
     const before = puzzleRef.current;
     const after = applyMove(before, inverse);
     puzzleRef.current = after;
     setPuzzle(after);
     setTransition({ id: transitionId.current++, before, after, move: inverse });
-    setUndoStack((current) => current.slice(0, -1));
-    setRedoStack((current) => [...current, original]);
+    setMoveHistory(step.history);
     appendMoveLog([inverse], before.dimensions, 'undo');
     setSceneSynchronized(false);
     startAnimationFallback();
     invalidateSolution();
     invalidateReductionStage();
-  }, [appendMoveLog, invalidateReductionStage, invalidateSolution, startAnimationFallback, undoStack]);
+  }, [appendMoveLog, invalidateReductionStage, invalidateSolution, moveHistory, startAnimationFallback]);
 
   const redo = useCallback(() => {
-    if (animatingRef.current || redoStack.length === 0) return;
-    const move = redoStack[redoStack.length - 1];
+    if (animatingRef.current) return;
+    const step = redoHistory(moveHistory);
+    if (!step) return;
+    const move = step.move;
     const before = puzzleRef.current;
     const after = applyMove(before, move);
     puzzleRef.current = after;
     setPuzzle(after);
     setTransition({ id: transitionId.current++, before, after, move });
-    setRedoStack((current) => current.slice(0, -1));
-    setUndoStack((current) => [...current, move]);
+    setMoveHistory(step.history);
     appendMoveLog([move], before.dimensions, 'redo');
     setSceneSynchronized(false);
     startAnimationFallback();
     invalidateSolution();
     invalidateReductionStage();
-  }, [appendMoveLog, invalidateReductionStage, invalidateSolution, redoStack, startAnimationFallback]);
+  }, [appendMoveLog, invalidateReductionStage, invalidateSolution, moveHistory, startAnimationFallback]);
 
   const solveCurrent = useCallback(async () => {
     if (animatingRef.current || solutionRef.current.status === 'solving') return;
@@ -324,7 +557,7 @@ export function usePuzzleController() {
     const candidates: PuzzleSolver[] = [
       twoByTwoSolverRef.current!,
       solverRef.current!,
-      reducedFourByFourSolverRef.current!,
+      fourByFourSolverRef.current!,
     ];
     const solver = candidates.find((candidate) => candidate.supports(initialState));
     if (!solver) {
@@ -422,12 +655,13 @@ export function usePuzzleController() {
     setTransition(undefined);
     if (animationFallback.current) clearTimeout(animationFallback.current);
     animationFallback.current = undefined;
+    resolveAnimationWaiter();
     animatingRef.current = false;
     setIsAnimating(false);
     setSceneSynchronized(true);
     setSolution({ ...current, currentIndex: 0, status: 'ready' });
     invalidateReductionStage();
-  }, [invalidateReductionStage]);
+  }, [invalidateReductionStage, resolveAnimationWaiter]);
 
   useEffect(() => {
     if (solution.status !== 'playing' || isAnimating || !solution.result) return undefined;
@@ -455,6 +689,16 @@ export function usePuzzleController() {
     animatingRef.current = false;
     setIsAnimating(false);
     setSceneSynchronized(synchronized);
+    resolveAnimationWaiter();
+  }, [resolveAnimationWaiter]);
+
+  const onRendererStatusChange = useCallback((
+    status: RendererStatus,
+    synchronized: boolean,
+  ) => {
+    setRendererStatus(status);
+    setSceneSynchronized(status === 'ready' && synchronized);
+    if (status !== 'ready') setRenderMetrics(undefined);
   }, []);
 
   const clearHistory = useCallback(() => {
@@ -468,7 +712,7 @@ export function usePuzzleController() {
   const activeSolver = [
     twoByTwoSolverRef.current,
     solverRef.current,
-    reducedFourByFourSolverRef.current,
+    fourByFourSolverRef.current,
   ]
     .find((candidate) => candidate.supports(puzzle));
 
@@ -480,13 +724,14 @@ export function usePuzzleController() {
     solved,
     isAnimating,
     sceneSynchronized,
-    undoCount: undoStack.length,
-    redoCount: redoStack.length,
+    undoCount: moveHistory.undo.length,
+    redoCount: moveHistory.redo.length,
     moveLog,
-    moveCount: undoStack.length,
+    moveCount: moveHistory.undo.length,
     lastScramble,
     animationDurationMs,
     renderMetrics,
+    rendererStatus,
     solution,
     reductionStage,
     history,
@@ -497,7 +742,14 @@ export function usePuzzleController() {
     scramblePuzzle,
     executeMove: executeAnimatedMove,
     executeAlgorithm,
+    validateCustomScramble,
+    applyCustomScramble,
     runFourByFourCenterPair,
+    runFourByFourCenterSeparation,
+    runFourByFourFbPair,
+    runFourByFourRemainingCenters,
+    runFourByFourWingPair,
+    runFourByFourParityCorrection,
     undo,
     redo,
     solveCurrent,
@@ -509,6 +761,7 @@ export function usePuzzleController() {
     restartSolution,
     setAnimationDurationMs,
     setRenderMetrics,
+    onRendererStatusChange,
     onAnimationStart: () => {
       animatingRef.current = true;
       setIsAnimating(true);

@@ -19,7 +19,19 @@ import { formatMove } from '../puzzle/moves/notation';
 import { analyzeFourByFour } from '../puzzle/solver/four-by-four/fourByFourState';
 import { extractFourByFourCoordinates } from '../puzzle/solver/four-by-four/fourByFourCoordinates';
 import { isUdCenterPairGrouped } from '../puzzle/solver/four-by-four/centerPairPhase';
+import { areUdCentersSeparated } from '../puzzle/solver/four-by-four/centerSeparationPhase';
+import { isFbCenterPairGrouped } from '../puzzle/solver/four-by-four/sideCenterPairPhase';
+import {
+  classifyReducedParity,
+} from '../puzzle/solver/four-by-four/reducedParity';
+import type { ReducedParityKind } from '../puzzle/solver/four-by-four/reducedParity';
 import { formatDuration } from '../utils/format';
+
+function formatParityKind(kind: ReducedParityKind): string {
+  if (kind === 'parity-free') return 'PARITY-FREE';
+  if (kind === 'oll-and-pll') return 'OLL + PLL';
+  return `${kind.toUpperCase()} PARITY`;
+}
 
 export function SolverPage({ controller }: { controller: PuzzleController }) {
   const result = controller.solution.result;
@@ -39,14 +51,38 @@ export function SolverPage({ controller }: { controller: PuzzleController }) {
       : undefined,
     [controller.puzzle],
   );
-  const reducedFourByFourSupported = Boolean(
-    fourByFour?.reductionReady && controller.solverDescriptor?.id === 'reduced-state-finisher-4x4',
+  const fourByFourCoordinates = useMemo(
+    () => fourByFour?.valid
+      ? extractFourByFourCoordinates(controller.puzzle)
+      : undefined,
+    [controller.puzzle, fourByFour],
+  );
+  const reducedParity = useMemo(
+    () => fourByFour?.reductionReady && fourByFourCoordinates
+      ? classifyReducedParity(fourByFourCoordinates)
+      : undefined,
+    [fourByFour, fourByFourCoordinates],
+  );
+  const fullFourByFourSupported = Boolean(
+    fourByFour && controller.solverDescriptor?.id === 'verified-reduction-4x4',
   );
   const udCenterPairGrouped = useMemo(
-    () => fourByFour?.valid
-      ? isUdCenterPairGrouped(extractFourByFourCoordinates(controller.puzzle))
+    () => fourByFourCoordinates
+      ? isUdCenterPairGrouped(fourByFourCoordinates)
       : false,
-    [controller.puzzle, fourByFour],
+    [fourByFourCoordinates],
+  );
+  const udCentersSeparated = useMemo(
+    () => fourByFourCoordinates && udCenterPairGrouped
+      ? areUdCentersSeparated(fourByFourCoordinates)
+      : false,
+    [fourByFourCoordinates, udCenterPairGrouped],
+  );
+  const fbCenterPairGrouped = useMemo(
+    () => fourByFourCoordinates && udCentersSeparated
+      ? isFbCenterPairGrouped(fourByFourCoordinates)
+      : false,
+    [fourByFourCoordinates, udCentersSeparated],
   );
   const progress = moves.length === 0
     ? 0
@@ -74,8 +110,16 @@ export function SolverPage({ controller }: { controller: PuzzleController }) {
         <div className="support-warning">
           <AlertTriangle size={18} />
           <div>
-            <strong>No verified solver for this dimension</strong>
-            <span>NEXUS currently has complete solvers for 2×2×2 and 3×3×3, plus a 4×4 finisher only after centers and wings are reduced. Rendering and legal moves remain available.</span>
+            <strong>
+              {reducedParity && !reducedParity.parityFree
+                ? `${formatParityKind(reducedParity.kind)} correction required`
+                : 'No verified solver for this dimension'}
+            </strong>
+            <span>
+              {reducedParity && !reducedParity.parityFree
+                ? 'The paired 4×4 state was classified before the 3×3 finisher. Run the verified parity-correction stage below.'
+                : 'NEXUS currently has verified complete solvers for 2×2×2, 3×3×3, and 4×4×4. Rendering and legal moves remain available for broader dimensions.'}
+            </span>
           </div>
         </div>
       )}
@@ -135,8 +179,8 @@ export function SolverPage({ controller }: { controller: PuzzleController }) {
             <dl className="technical-list">
               <div><dt>Implementation</dt><dd>{controller.solverDescriptor?.method ?? 'UNAVAILABLE'}</dd></div>
               <div><dt>Execution</dt><dd>WEB WORKER</dd></div>
-              <div><dt>Effort</dt><dd>{isTwoByTwo ? 'EXACT' : isThreeByThree ? 'FULL' : reducedFourByFourSupported ? 'REDUCED FINISH' : 'UNAVAILABLE'}</dd></div>
-              <div><dt>Input</dt><dd>{isTwoByTwo ? '8 CORNERS' : isThreeByThree ? '54 FACELETS' : reducedFourByFourSupported ? 'REDUCED FACELETS' : 'NOT CONNECTED'}</dd></div>
+              <div><dt>Effort</dt><dd>{isTwoByTwo ? 'EXACT' : isThreeByThree ? 'FULL' : fullFourByFourSupported ? 'FULL REDUCTION' : 'UNAVAILABLE'}</dd></div>
+              <div><dt>Input</dt><dd>{isTwoByTwo ? '8 CORNERS' : isThreeByThree ? '54 FACELETS' : fullFourByFourSupported ? '4×4 CUBIE STATE' : 'NOT CONNECTED'}</dd></div>
               <div><dt>Dimensions</dt><dd>{controller.solverDescriptor?.dimensions ?? 'UNSUPPORTED'}</dd></div>
             </dl>
             <p className="data-disclaimer">
@@ -144,8 +188,10 @@ export function SolverPage({ controller }: { controller: PuzzleController }) {
                 ? 'An exact 3,674,160-state reverse-distance table is initialized inside the worker. Reference-corner normalization removes whole-cube orientation redundancy.'
                 : isThreeByThree
                   ? 'Lookup and pruning tables are initialized inside the worker on first use. Search never blocks the render thread.'
-                  : reducedFourByFourSupported
-                    ? 'Centers and wings are already reduced. A worker projects the paired state to 3×3, solves it, and verifies the complete 4×4 replay.'
+                  : fullFourByFourSupported
+                    ? 'Worker-backed center solving, wing pairing, parity correction, and a 3×3 finish are composed, then replayed from the original 4×4 state before playback is enabled.'
+                    : reducedParity
+                      ? `The read-only reduced-state classifier reports ${formatParityKind(reducedParity.kind)}. Correction must run before the 3×3 finisher.`
                     : controller.profile.solver.strategy}
             </p>
           </Panel>
@@ -154,7 +200,7 @@ export function SolverPage({ controller }: { controller: PuzzleController }) {
             <Panel
               eyebrow="4×4 REDUCTION DIAGNOSTICS"
               title="Piece classification"
-              action={<StatusBadge tone="warning">SOLVER IN PROGRESS</StatusBadge>}
+              action={<StatusBadge tone="success">VERIFIED SOLVER</StatusBadge>}
             >
               <dl className="technical-list">
                 <div><dt>Corners classified</dt><dd>{fourByFour.corners.length} / 8</dd></div>
@@ -162,27 +208,142 @@ export function SolverPage({ controller }: { controller: PuzzleController }) {
                 <div><dt>Wings classified</dt><dd>{fourByFour.wings.length} / 24</dd></div>
                 <div><dt>Centers canonical</dt><dd>{fourByFour.centersSolved ? 'YES' : 'NO'}</dd></div>
                 <div><dt>U/D pair grouped</dt><dd>{udCenterPairGrouped ? 'YES' : 'NO'}</dd></div>
+                <div><dt>U/D colors separated</dt><dd>{udCentersSeparated ? 'YES' : 'NO'}</dd></div>
+                <div><dt>F/B pair grouped</dt><dd>{fbCenterPairGrouped ? 'YES' : 'NO'}</dd></div>
                 <div><dt>Paired dedges</dt><dd>{fourByFour.pairedEdgeCount} / 12</dd></div>
                 <div><dt>Reduction ready</dt><dd>{fourByFour.reductionReady ? 'YES' : 'NO'}</dd></div>
+                <div><dt>Reduced parity</dt><dd>{reducedParity ? formatParityKind(reducedParity.kind) : 'PENDING'}</dd></div>
+                <div><dt>OLL parity</dt><dd>{reducedParity?.ollParity ? 'DETECTED' : reducedParity ? 'CLEAR' : 'PENDING'}</dd></div>
+                <div><dt>PLL parity</dt><dd>{reducedParity?.pllParity ? 'DETECTED' : reducedParity ? 'CLEAR' : 'PENDING'}</dd></div>
               </dl>
-              <p className="data-disclaimer">These are real state diagnostics, not a solver claim. Center search, wing pairing, and parity resolution remain incomplete.</p>
+              <p className="data-disclaimer">Center solving, wing pairing, parity classification/correction, reduced 3×3 finishing, and original-state replay are all verified. Manual stage controls remain available for inspection.</p>
               {!udCenterPairGrouped && (
                 <Button
                   className="button--full reduction-stage-button"
                   onClick={controller.runFourByFourCenterPair}
-                  disabled={controller.reductionStage.status === 'running' || controller.isAnimating}
+                  disabled={controller.reductionStage.status === 'running'
+                    || controller.reductionStage.status === 'applying'
+                    || controller.isAnimating}
                 >
                   {controller.reductionStage.status === 'running'
+                    || controller.reductionStage.status === 'applying'
                     ? <RefreshCw className="spin" size={15} />
                     : <ScanSearch size={15} />}
                   {controller.reductionStage.status === 'running'
                     ? 'Building/searching center table…'
-                    : 'Run verified U/D center phase'}
+                    : controller.reductionStage.status === 'applying'
+                      ? 'Animating verified center moves…'
+                      : 'Run verified U/D center phase'}
+                </Button>
+              )}
+              {udCenterPairGrouped && !udCentersSeparated && (
+                <Button
+                  className="button--full reduction-stage-button"
+                  onClick={controller.runFourByFourCenterSeparation}
+                  disabled={controller.reductionStage.status === 'running'
+                    || controller.reductionStage.status === 'applying'
+                    || controller.isAnimating}
+                >
+                  {controller.reductionStage.status === 'running'
+                    || controller.reductionStage.status === 'applying'
+                    ? <RefreshCw className="spin" size={15} />
+                    : <ScanSearch size={15} />}
+                  {controller.reductionStage.status === 'running'
+                    ? 'Searching U/D color separation…'
+                    : controller.reductionStage.status === 'applying'
+                      ? 'Animating verified separation moves…'
+                      : 'Separate U/D center colors'}
+                </Button>
+              )}
+              {udCentersSeparated && !fbCenterPairGrouped && (
+                <Button
+                  className="button--full reduction-stage-button"
+                  onClick={controller.runFourByFourFbPair}
+                  disabled={controller.reductionStage.status === 'running'
+                    || controller.reductionStage.status === 'applying'
+                    || controller.isAnimating}
+                >
+                  {controller.reductionStage.status === 'running'
+                    || controller.reductionStage.status === 'applying'
+                    ? <RefreshCw className="spin" size={15} />
+                    : <ScanSearch size={15} />}
+                  {controller.reductionStage.status === 'running'
+                    ? 'Searching F/B center grouping…'
+                    : controller.reductionStage.status === 'applying'
+                      ? 'Animating verified F/B moves…'
+                      : 'Group F/B center pair'}
+                </Button>
+              )}
+              {fbCenterPairGrouped && !fourByFour.centersSolved && (
+                <Button
+                  className="button--full reduction-stage-button"
+                  onClick={controller.runFourByFourRemainingCenters}
+                  disabled={controller.reductionStage.status === 'running'
+                    || controller.reductionStage.status === 'applying'
+                    || controller.isAnimating}
+                >
+                  {controller.reductionStage.status === 'running'
+                    || controller.reductionStage.status === 'applying'
+                    ? <RefreshCw className="spin" size={15} />
+                    : <ScanSearch size={15} />}
+                  {controller.reductionStage.status === 'running'
+                    ? 'Searching remaining centers…'
+                    : controller.reductionStage.status === 'applying'
+                      ? 'Animating verified center finish…'
+                      : 'Solve remaining center faces'}
+                </Button>
+              )}
+              {fourByFour.centersSolved && !fourByFour.edgesPaired && (
+                <Button
+                  className="button--full reduction-stage-button"
+                  onClick={controller.runFourByFourWingPair}
+                  disabled={controller.reductionStage.status === 'running'
+                    || controller.reductionStage.status === 'applying'
+                    || controller.isAnimating}
+                >
+                  {controller.reductionStage.status === 'running'
+                    || controller.reductionStage.status === 'applying'
+                    ? <RefreshCw className="spin" size={15} />
+                    : <ScanSearch size={15} />}
+                  {controller.reductionStage.status === 'running'
+                    ? 'Searching wing-pair macros…'
+                    : controller.reductionStage.status === 'applying'
+                      ? 'Animating verified wing moves…'
+                      : 'Pair all 12 dedges'}
+                </Button>
+              )}
+              {reducedParity && !reducedParity.parityFree && (
+                <Button
+                  className="button--full reduction-stage-button"
+                  onClick={controller.runFourByFourParityCorrection}
+                  disabled={controller.reductionStage.status === 'running'
+                    || controller.reductionStage.status === 'applying'
+                    || controller.isAnimating}
+                >
+                  {controller.reductionStage.status === 'running'
+                  || controller.reductionStage.status === 'applying'
+                    ? <RefreshCw className="spin" size={15} />
+                    : <ShieldCheck size={15} />}
+                  {controller.reductionStage.status === 'running'
+                    ? 'Verifying parity correction…'
+                    : controller.reductionStage.status === 'applying'
+                      ? 'Animating verified parity moves…'
+                      : `Correct ${formatParityKind(reducedParity.kind)}`}
                 </Button>
               )}
               {controller.reductionStage.status === 'completed' && controller.reductionStage.result && (
                 <div className="inline-message">
-                  Phase invariant verified · {controller.reductionStage.result.moves.length} moves · preparation {formatDuration(controller.reductionStage.result.statistics.preparationMs)} · search {formatDuration(controller.reductionStage.result.statistics.searchMs)}
+                  {controller.reductionStage.stage === 'ud-separation'
+                    ? 'U/D colors verified'
+                    : controller.reductionStage.stage === 'fb-pair'
+                      ? 'F/B pair verified'
+                      : controller.reductionStage.stage === 'remaining-centers'
+                        ? 'All center faces verified'
+                        : controller.reductionStage.stage === 'parity'
+                          ? 'Parity correction verified · PARITY-FREE'
+                          : controller.reductionStage.stage === 'wing-pair'
+                            ? `All 12 dedges verified · ${controller.reductionStage.result.parity ? formatParityKind(controller.reductionStage.result.parity.kind) : 'PARITY UNKNOWN'}`
+                            : 'U/D pair verified'} · {controller.reductionStage.result.moves.length} moves · preparation {formatDuration(controller.reductionStage.result.statistics.preparationMs)} · search {formatDuration(controller.reductionStage.result.statistics.searchMs)}
                 </div>
               )}
               {controller.reductionStage.error && (
@@ -250,7 +411,11 @@ export function SolverPage({ controller }: { controller: PuzzleController }) {
               <div><Timer size={15} /><span>Table preparation</span><strong>{formatDuration(result?.statistics.preparationMs)}</strong></div>
               <div>
                 <ScanSearch size={15} />
-                <span>{controller.puzzle.dimensions.x === 2 ? 'Exact table lookup' : 'Two-phase search'}</span>
+                <span>{controller.puzzle.dimensions.x === 2
+                  ? 'Exact table lookup'
+                  : controller.puzzle.dimensions.x === 4
+                    ? 'Reduction + two-phase'
+                    : 'Two-phase search'}</span>
                 <strong>{formatDuration(result?.statistics.searchMs)}</strong>
               </div>
               <div><ShieldCheck size={15} /><span>Independent replay</span><strong>{formatDuration(result?.statistics.verificationMs)}</strong></div>
@@ -261,8 +426,8 @@ export function SolverPage({ controller }: { controller: PuzzleController }) {
                 ? 'The 2×2 solver stores exact reverse distance for every normalized corner state; reported table depth is included in the effort field.'
                 : isThreeByThree
                   ? 'No complexity estimate is shown because the 3×3 solver does not expose a calibrated search-node count.'
-                  : reducedFourByFourSupported
-                    ? 'Only the parity-free, already-reduced finishing stage is available; this is not a full 4×4 solver claim.'
+                  : fullFourByFourSupported
+                    ? 'The reported result includes a final independent replay of the composed center, wing, parity, and 3×3 sequence from the original 4×4 state.'
                     : 'No solver run is available for this puzzle profile.'}
             </p>
           </Panel>

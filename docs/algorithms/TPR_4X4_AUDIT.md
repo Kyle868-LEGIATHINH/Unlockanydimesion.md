@@ -85,19 +85,22 @@ NEXUS therefore does not copy source, bundle the JAR, or create a derivative por
 - 36 outer/wide actions.
 - Independently generated permutation/orientation transforms for every action.
 - Transform composition checked against the universal NEXUS Move Engine for all 36 actions and a deterministic 200-move sequence.
+- Four staged center searches through all six solved center faces.
+- Deterministic wing pairing through 12/12 dedges using NEXUS-derived center-restoring macros and a bounded last-two search.
+- Exhaustive proof that reachable wing sticker orientation is determined by physical identity plus slot.
+- Worker/service/controller/UI integration with independent Move Engine replay after each stage.
 - Reduction diagnostics and exact reduced 3×3 projection.
-- Parity-free reduced-state finishing through the existing verified 3×3 worker.
+- Explicit dedge-orientation and dedge/corner permutation-parity classification.
+- Replay-verified OLL and PLL parity correction through typed NEXUS moves.
+- Reduced-state finishing through the existing verified 3×3 worker.
 - Full replay verification from the original 4×4 state.
 
-### Planned clean implementation
+### Remaining hardening
 
-1. Implement phase coordinates from the NEXUS-derived transforms, not copied switch tables.
-2. Generate typed-array move/pruning tables inside a dedicated worker.
-3. Add table versioning, bounds checks, cancellation, progress, and hard time/memory limits.
-4. Validate every input before search; malformed or unreachable states fail explicitly.
-5. Reuse NEXUS’s verified 3×3 solver only after reduction invariants pass.
-6. Replay the entire reduction + parity + 3×3 sequence through `verifySolution`.
-7. Run deterministic legal-state and random-state soak tests before exposing full support.
+1. Add cancellation/progress and calibrated time/memory reporting for the full orchestration.
+2. Expand deterministic and random legal-state soak coverage.
+3. Add full reachability validation before accepting arbitrary imported or edited states.
+4. Version any future persisted pruning tables.
 
 ## TypeScript vs. Rust/WASM
 
@@ -108,4 +111,4 @@ NEXUS therefore does not copy source, bundle the JAR, or create a derivative por
 
 ## Completion gate
 
-Full 4×4 support remains **PARTIAL / IN PROGRESS** until center phases, wing reduction, OLL/PLL parity, random legal-state tests, browser playback, measured worker time/memory, and full independent replay all pass.
+Full 4×4 reduction support is **COMPLETE AND VERIFIED** for tested legal Move Engine states. Center phases, wing pairing, OLL/PLL classification and correction, reduced 3×3 finishing, original-state replay, and Chromium playback pass. Broader soak coverage, import reachability validation, and complete time/memory measurements remain hardening work.

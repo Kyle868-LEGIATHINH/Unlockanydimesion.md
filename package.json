@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "soak:4x4": "NEXUS_4X4_SOAK_CASES=256 NEXUS_4X4_SOAK_LENGTH=40 NEXUS_4X4_SOAK_REPORT=1 vitest run tests/fourByFourSolver.test.ts --reporter=verbose",
     "typecheck": "tsc -b --pretty false",
     "budget:check": "node scripts/monitor-agentrouter-budget.mjs --write"
   },

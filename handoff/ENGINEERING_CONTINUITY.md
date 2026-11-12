@@ -53,15 +53,15 @@ NEXUS is a genuine cubie simulation and solver platform. It separates generation
 
 ## Current verified milestone
 
-The 3×3 workflow is verified:
+The 2×2, 3×3, and 4×4 workflows are verified:
 
 `Create → Scramble → Solve → Verify → Animate → Solved`
 
-The current baseline is 21 passing tests, strict typecheck, successful production build, zero known npm vulnerabilities, and browser acceptance runs with no console errors.
+The last fully green baseline is 26 passing test files / 116 tests. The current checkpoint is intentionally red at 27 files, 118 passing and 1 failing 5×5 wing regression; strict typecheck and production build still pass. Full 4×4 playback has ended solved, completed, valid, and synchronized.
 
 ## Current priority
 
-Implement the 4×4 reduction solver progressively: first tested center/wing/corner classification and reduction coordinates, then center solving, wing pairing, parity handling, reduced 3×3 solving, and full independent replay. Do not mark 4×4 solving complete before every stage verifies.
+The 256-case 4×4 soak, Chromium WebGL/navigation gate, and complete 5×5 center pipeline are verified. Resume at deterministic seed 8 in the partial 5×5 wing phase; solve the missing bounded last-two class before starting orientation/parity work.
 
 ## Engineering standards
 

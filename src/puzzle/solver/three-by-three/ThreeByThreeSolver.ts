@@ -3,7 +3,7 @@ import type { Face, PuzzleMove, PuzzleState } from '../../core/types';
 import { faceMove } from '../../moves/notation';
 import { verifySolution } from '../../validation/verifySolution';
 import type { PuzzleSolver, SolverDescriptor, SolverResult } from '../interfaces/Solver';
-import { toFaceletString } from './facelets';
+import { normalizeThreeByThreeOrientation } from './normalizeOrientation';
 import type {
   ThreeByThreeSolveRequest,
   ThreeByThreeSolveResponse,
@@ -68,9 +68,12 @@ export class ThreeByThreeSolver implements PuzzleSolver {
     }
 
     const totalStart = performance.now();
-    const facelets = toFaceletString(state);
-    const response = await this.request(facelets);
-    const moves = response.moves.map(solverMoveToPuzzleMove);
+    const normalized = normalizeThreeByThreeOrientation(state);
+    const response = await this.request(normalized.facelets);
+    const moves = [
+      ...normalized.prefix,
+      ...response.moves.map(solverMoveToPuzzleMove),
+    ];
     const verificationStart = performance.now();
     const verification = verifySolution(state, moves);
     const verificationMs = performance.now() - verificationStart;

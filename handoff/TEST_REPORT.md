@@ -1,123 +1,118 @@
 # Test Report
 
-Date: 2026-11-09
+Date: 2026-11-12
 
-## Automated
+## Automated gates
 
 ### `npm test`
 
-- **Result:** PASS
-- **Files:** 10 passed
-- **Tests:** 61 passed
-- **Measured run:** ~0.3 seconds in the development environment
+- CURRENT CHECKPOINT: FAIL — 27 files; 118 passed, 1 failed.
+- Failure: `tests/fiveByFiveWingPairPhase.test.ts`, deterministic seed 8.
+- Exact blocker: 10/12 reduced edges; 66 canonical setups exhausted through depth 7.
+- Macro inventory: 864 pairing macros, 1,160 finish macros.
+- Canonical state: `AABCBCDDEFGHEFGHIIJKJKLL|FBCDEAGHIJKL`.
+- Last fully green baseline before the partial wing stage: 26 files / 116 tests.
+- Includes 20 deterministic center/wing/parity states covering all four parity signatures.
+- Default full-pipeline coverage includes 12 deterministic regressions.
 
-Coverage of behavior:
+### `npm run soak:4x4`
 
-- Cube, cuboid, and degenerate solved state.
-- Structural validation.
-- Four-turn and inverse identities.
-- Scramble legality.
-- Cuboid half-turn legality.
-- Notation parser/formatter.
-- All 18 standard moves against an independent cubie implementation.
-- Facelet legality.
-- Real two-phase solve and independent verification.
-- Pure gesture mapping across face normals and drag directions.
-- Gesture threshold, ambiguity, malformed input, and rectangular cuboid blocking.
-- 2×2 corner extraction, move composition, reference normalization, and coordinate rank/unrank.
-- Complete 3,674,160-state 2×2 reverse-distance table.
-- 100 deterministic 2×2 scrambles independently verified.
-- Universal profile legality for cubes, cuboids, and degenerate dimensions.
-- 4×4 corner/center/wing classification and all outer/inner basic turns.
-- Exact reduced 4×4 facelet projection against all 18 independent 3×3 turns.
-- Reduced 4×4 solve followed by full 4×4 independent replay.
-- 4×4–7×7 inner/wide 80-move scramble/inverse round trips.
-- Specified cuboid legal 60-move scramble/inverse round trips.
-- All 36 4×4 outer/wide coordinate transforms against the universal Move Engine.
-- Deterministic 200-move 4×4 coordinate composition.
-- Exact U/D center-pair table over all 735,471 subset states.
-- U/D center grouping on 50 independently generated legal 4×4 states.
+- PASS — 256/256 deterministic 40-move inner/wide scrambles.
+- Solution length: 70 minimum, 97.77 mean, 130 maximum.
+- Total pipeline time: 68.05 ms mean, 337.80 ms p95, 454.60 ms maximum.
+- Mean wing-pair stage: 56.45 ms.
+- Parity distribution: 77 parity-free, 58 OLL, 64 PLL, 57 combined.
+- Observed heap delta: 41,864,232 bytes; this includes caches and is not a retained-memory claim.
 
 ### `npm run typecheck`
 
-- **Result:** PASS
-- Strict TypeScript project build has no errors.
+- PASS — strict TypeScript project build.
 
 ### `npm run build`
 
-- **Result:** PASS
-- Vite 8 production build succeeds.
-- Feature pages are code-split.
-- Main chunk: approximately 198 kB minified / 64 kB gzip in the recorded build.
-- Three.js viewport chunk: approximately 502 kB minified / 128 kB gzip.
-- Solver worker: approximately 15 kB.
-- 2×2 solver worker: approximately 14 kB.
-- 4×4 phase-1 reduction worker: approximately 16 kB.
+- PASS — Vite 8.3.7, 2,111 modules transformed.
+- 4×4 reduction worker: 32.30 kB.
+- Three.js viewport chunk: 505.86 kB / 128.79 kB gzip.
+- Existing non-failing >500 kB warning remains.
 
-### `npm audit`
+### Checkpoint integrity
 
-- **Result:** PASS
-- Known vulnerabilities: 0.
+- `git diff --check`: PASS.
+- The intended project state is saved in the local `checkpoint: save NEXUS development progress` commit containing this report; nothing was pushed.
+- The commit contains 31 previously modified tracked files and 52 intentional new project files.
+- Four `.idea/` metadata files remain deliberately untracked; no project changes should remain staged or uncommitted.
 
-## Browser acceptance — Chromium
+## Chromium acceptance — full 4×4
 
-Viewport: 1440×1000, headless Chromium.
+Environment: headless Google Chrome, actual React app, actual reduction and 3×3 workers, 80 ms playback.
 
-1. Loaded Overview and Puzzle Studio.
-2. Initialized WebGL with no console errors.
-3. Generated and applied a 25-move scramble.
-4. Opened 3D Solver.
-5. Initialized worker pruning tables.
-6. Generated a 20-move verified solution in one recorded run.
-7. Separate browser run played all 19 moves of a different generated solution at 80 ms/move.
-8. Final UI reported `SOLVED`, `COMPLETED`, and `SYNCED`.
-9. Console/page errors: 0.
+Scramble:
 
-Additional direct-interaction acceptance:
+```text
+Rw U' Fw2 L Dw' B2 Uw R' Fw D2 Lw' B
+```
 
-1. Dragged the visible center sticker horizontally.
-2. Exactly one logical move was recorded and the scene returned `SYNCED`.
-3. Undo returned move depth to zero and puzzle state to `SOLVED`.
-4. Dragged empty viewport space; the rendered image changed while move count remained zero, confirming camera orbit was preserved.
-5. Console/page errors: 0.
+Result:
 
-One recorded solve measured approximately:
+- Verified solution length: 91 moves.
+- Pre-playback status: READY; independent verifier reported replay reached solved state.
+- Final playback: 91/91, `COMPLETED`.
+- Final badges: `SOLVED`, `STATE VALID`, `SYNCED`, `VERIFIED`.
+- Diagnostics: six solved centers, 12/12 dedges, parity-free, OLL clear, PLL clear.
+- Page/console errors: 0.
 
-- Worker preparation: 249.9 ms.
-- Search: 54.8 ms.
-- Independent replay: 0.70 ms.
-- Total UI operation: 662.5 ms.
+## Chromium acceptance — renderer recovery
 
-These are single-run observations, not universal performance claims.
+Environment: headless Google Chrome, actual React/Three.js application, `WEBGL_lose_context`, 1,200 ms animation duration.
 
-## Browser acceptance — 2×2
+Result:
 
-1. Created a real 2×2×2 through Puzzle Studio.
-2. Applied a 25-move scramble.
-3. Initialized the exact-table worker (137.7 ms in the recorded run).
-4. Returned a 10-move solution in the recorded run.
-5. Independent replay accepted all 10 moves.
-6. Playback ended `SOLVED`, `COMPLETED`, and `SYNCED`.
-7. Console/page errors: 0.
+- Context loss was triggered during an active move.
+- `CONTEXT LOST` and the accessible logical-state-safe fallback appeared.
+- Context restoration rebuilt the scene and returned `SYNCED`.
+- The first logical move remained applied after recovery.
+- Navigation/remount during a second active move preserved both logical moves.
+- Final badges: `STATE VALID`, `SYNCED`, `MODIFIED`.
+- Fallback absent after restoration; page/console errors: 0.
+- The harness passed twice consecutively from fresh documents.
 
-## Browser acceptance — partial 4×4
+## Chromium acceptance — solver navigation
 
-1. Created a real 4×4×4 and executed a non-trivial outer-turn sequence.
-2. Diagnostics reported 24/24 centers, 24/24 wings, and 12/12 paired dedges.
-3. The reduced-state worker returned a 20-move solution in the recorded run.
-4. Independent replay accepted all moves on the original 4×4 state.
-5. Playback ended `SOLVED` and `SYNCED`; console errors: 0.
-6. A full inner/wide 25-move scramble correctly disabled the finisher and reported unsolved centers plus the measured paired-edge count instead of claiming support.
+- Navigated away during verified 3×3 solution playback, remounted the solver, and finished `Move 5 / 5`, `COMPLETED`, `SOLVED`, `STATE VALID`, `SYNCED`, `VERIFIED`.
+- Navigated away immediately after starting the full 4×4 reduction solver, remounted the solver, and received the verified 91-move result in `READY` state with `STATE VALID`, `SYNCED`, and `VERIFIED`.
+- Page/console errors: 0.
 
-## Renderer performance comparison
+## Automated verification — 5×5 foundation
 
-Merged cubie geometry reduced draw calls from 513→219 on 7×7, 925→405 on 4×8×19, and 309→91 on 9×1×10 in headless Chromium. See `docs/testing/PERFORMANCE_REPORT.md` for conditions and FPS samples.
+- 6 fixed-center, 24 x-center, 24 t-center, 24 wing, 12 midge, and 8 corner slots are classified into stable orbits.
+- 81 unique actions: 18 outer, 27 individual inner, and 36 two-/three-layer wide turns.
+- Every independently derived center/edge transform matches the Move Engine from a nontrivial state.
+- A deterministic 300-action coordinate sequence remains exact.
+- U/D x-center grouping covers all 735,471 subset states.
+- U/D separation covers all 70 grouped arrangements.
+- F/B grouping covers all 12,870 remaining-pair states while preserving U/D.
+- Final x-center separation covers all 4,900 two-color states.
+- 30 deterministic legal 50-move scrambles replay through all four stages and end valid with all 24 x-centers solved.
+- Fixed-center normalization covers all 24 legal cube frames while preserving x-centers.
+- Single preserving actions reach 495 T-center pair states; filtered conjugate/commutator macros span all 735,471.
+- T-center separation, side-pair, and remaining-color tables cover 70, 12,870, and 4,900 states.
+- 30 deterministic legal 60-move scrambles independently replay through the nine-stage center pipeline and end valid with all 54 centers solved.
+
+## Partial/unverified — 5×5 reduced-edge pairing
+
+- Reduced-edge identity correctly requires two wings and their midge to share one edge identity.
+- Macro generation and bounded searches are implemented and preserve all 54 solved centers.
+- Solved-state no-op and unsolved-center rejection tests pass.
+- Seeds 1–7 were observed passing during exploratory runs.
+- Seed 8 remains a failing regression at the exact canonical state recorded above.
+- The current test is intentionally narrowed to seed 8; no coverage claim should be made until the loop is restored to seeds 1–20 and passes.
 
 ## Not yet tested
 
+- Additional random generators and target-hardware soak runs.
 - Safari and Firefox.
-- Physical macOS trackpad layer gestures (headless mouse-pointer acceptance passed).
+- Physical macOS trackpad gestures.
 - Tauri/macOS package.
-- WebGL context recovery.
-- Large random solve soak.
-- Larger puzzle performance on target hardware.
+- Arbitrary imported-state reachability.
+- Forced renderer-construction failure in a real browser.
+- Complete 5×5 wing pairing, frame-aware reduced-edge orientation, parity, and complete reduction.
