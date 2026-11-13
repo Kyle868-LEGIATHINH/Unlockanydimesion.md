@@ -1,6 +1,6 @@
 # Implementation Status
 
-Updated: 2026-11-12
+Updated: 2026-11-13
 
 | Module / Feature | Status | Evidence |
 | --- | --- | --- |
@@ -24,15 +24,15 @@ Updated: 2026-11-12
 | 5×5 fixed-center frame | Completed and verified | All 24 legal frames, x-centers preserved |
 | 5×5 T-center solving | Completed and replay-verified | Macro stabilizer + exact four-phase search |
 | Full 5×5 center solving | Completed and replay-verified | Nine stages + 30 legal 60-move original-state replays |
-| 5×5 reduced-edge identity model | Completed and tested locally | Two wings must match their midge in each of 12 slots |
-| 5×5 wing pairing | Partially implemented, failing regression | Seeds 1–7 observed passing; seed 8 stalls at 10/12 after bounded last-two search |
-| 5×5 frame-aware midge orientation | Not Started | Naive flip bit was rejected earlier |
-| Full 5×5 solving | In Progress | Wing blocker, parity, reduced finish, workers, and orchestration remain |
+| 5×5 reduced-edge identity model | Completed and verified | Two wings match their midge in each of 12 slots |
+| 5×5 wing identity pairing | Completed and replay-verified | Bounded pure-midge last-two generator + deterministic legal seeds 1–20 |
+| 5×5 frame-aware midge orientation | Completed and independently verified | 81 actions, inverses, 360-action composition, middle-slice transport |
+| Full 5×5 solving | In Progress | Parity, reduced finish, workers, and orchestration remain |
 | 6×6–7×7 solving | Not Started | — |
 | Cuboid solver | Not Started | — |
 | WebGL context recovery | Completed and browser-verified | Loss fallback, restore/rebuild, remount, and zero-error Chromium acceptance |
 | Tauri/macOS package | Not Started | — |
 
-Current verified complete solver families: 2×2×2, 3×3×3, and 4×4×4. The complete 5×5 center reduction stage is verified but is not a complete solver.
+Current verified complete solver families: 2×2×2, 3×3×3, and 4×4×4. The 5×5 center, strict identity-pairing, and frame-aware orientation stages are verified but do not form a complete solver.
 
-Current gate status: typecheck and build pass; the test suite is intentionally red with one preserved 5×5 wing regression (118 passing, 1 failing).
+Current gate status: 28 test files / 126 tests pass; strict typecheck and production build pass.

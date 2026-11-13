@@ -57,11 +57,11 @@ The 2×2, 3×3, and 4×4 workflows are verified:
 
 `Create → Scramble → Solve → Verify → Animate → Solved`
 
-The last fully green baseline is 26 passing test files / 116 tests. The current checkpoint is intentionally red at 27 files, 118 passing and 1 failing 5×5 wing regression; strict typecheck and production build still pass. Full 4×4 playback has ended solved, completed, valid, and synchronized.
+The current verified baseline is 28 passing test files / 126 tests. Strict typecheck and production build pass. Full 4×4 playback has ended solved, completed, valid, and synchronized; 5×5 centers and strict reduced-edge identities pass deterministic legal seeds 1–20, and frame-aware midge orientation composes across all 81 actions.
 
 ## Current priority
 
-The 256-case 4×4 soak, Chromium WebGL/navigation gate, and complete 5×5 center pipeline are verified. Resume at deterministic seed 8 in the partial 5×5 wing phase; solve the missing bounded last-two class before starting orientation/parity work.
+The 256-case 4×4 soak, Chromium WebGL/navigation gate, complete 5×5 center pipeline, strict reduced-edge identity pairing, and frame-aware orientation coordinate are verified. Resume with read-only reduced-edge parity classification before correction or reduced finishing.
 
 ## Engineering standards
 

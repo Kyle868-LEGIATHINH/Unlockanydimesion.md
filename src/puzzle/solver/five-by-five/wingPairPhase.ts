@@ -202,6 +202,12 @@ const LAST_TWO_GENERATORS: readonly (readonly string[])[] = [
   ['Uw', 'R', 'U', "R'", 'F', "R'", "F'", 'R', "Uw'"],
   ['Dw', 'R', "F'", 'U', "R'", 'F', "Dw'"],
   ["Dw'", 'R', "F'", 'U', "R'", 'F', 'Dw'],
+  // Pairs the pure midge-transposition class while restoring all 54 centers.
+  [
+    'Lw', 'D', "L'", "D'", "Lw'",
+    "3Lw'", "D'", "L'", 'D', '3Lw',
+    '3Lw', 'D', "L'", "D'", "3Lw'",
+  ],
 ];
 
 function buildLastTwoMacros(pairingMacros: readonly EdgeMacro[]): EdgeMacro[] {

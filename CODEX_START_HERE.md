@@ -1,6 +1,6 @@
 # NEXUS — Codex Start Here
 
-Updated: 2026-11-12, end-of-day checkpoint with partial 5×5 wing work preserved
+Updated: 2026-11-13, verified 5×5 frame-aware reduced-edge orientation milestone
 
 ## Repository safety
 
@@ -13,6 +13,7 @@ Continue from the local checkpoint commit in this repository:
 - Branch: `main`
 - Checkpoint parent: `b62b33fe68420df418c03e8f06d84debe5454ae1`
 - Current HEAD is the local checkpoint commit containing this document; run `git rev-parse HEAD` for its hash.
+- The working tree contains the verified post-checkpoint 5×5 last-two fix, frame-aware orientation coordinate, added regressions, and continuity updates; preserve them.
 - No remote/upstream is configured.
 - The checkpoint was not pushed.
 - Preserve the remaining untracked `.idea/` metadata; it was deliberately excluded from the project commit.
@@ -98,31 +99,47 @@ The project now has stable, tested 5×5 coordinates for fixed centers, x-centers
 
 All 54 centers are now solved in a nine-stage pipeline. The x-center and T-center phases each cover exact 735,471 / 70 / 12,870 / 4,900-state spaces, with a 24-orientation fixed-center normalization phase between them. Single x-center-preserving actions reach only 495 T-center pair masks, so the T-center solver uses coordinate-filtered conjugate/commutator macros that also restore the fixed-center frame. Thirty independent 60-move legal scrambles replay through the composed center solution and end structurally valid with all centers solved.
 
-This is still partial reduction only: wing pairing is incomplete and unverified; frame-aware midge orientation, parity, reduced finish, worker integration, and a complete 5×5 solver remain unimplemented.
+This is still partial reduction only: strict reduced-edge identity pairing and frame-aware midge orientation are verified, but parity, reduced finish, worker integration, and a complete 5×5 solver remain unimplemented.
 
-### Partial 5×5 reduced-edge pairing — preserved but not verified
+### Verified 5×5 reduced-edge identity pairing
 
-`src/puzzle/solver/five-by-five/wingPairPhase.ts` now models each reduced edge as two wings plus its midge, generates center-preserving pairing macros, and performs bounded canonical searches. This implementation is intentionally preserved at its current diagnostic stop point.
+`src/puzzle/solver/five-by-five/wingPairPhase.ts` models each reduced edge as two wings plus its midge, generates center-preserving pairing macros, and performs bounded canonical searches.
 
-Observed progress:
+The seed-8 blocker was a pure midge transposition with all twelve wing pairs already homogeneous. A bounded 15-move 5×5-specific generator now resolves that class while restoring all 54 centers. The macro builder independently admits only center-preserving 10/12 generators.
 
 - 864 unique general pairing macros are generated;
-- 1,160 finishing macros are available after adding verified macro compositions;
-- deterministic wing seeds 1–7 completed during exploratory runs;
-- seed 8 reaches 10/12 paired reduced edges, then exhausts 66 canonical outer-setup states through depth 7;
-- failing canonical state: `AABCBCDDEFGHEFGHIIJKJKLL|FBCDEAGHIJKL`.
+- 298 last-two macros are generated, for 1,162 combined finish candidates;
+- the former blocker `AABCBCDDEFGHEFGHIIJKJKLL|FBCDEAGHIJKL` is retained as a pure-midge structural regression;
+- deterministic legal seeds 1–20 all solve to 12/12 reduced-edge identities with all centers solved and valid Move Engine replay;
+- solved-state no-op and unsolved-center rejection remain covered.
 
-This wing stage is partial and unverified. The current diagnostic test is deliberately narrowed to seed 8 (`for (let seed = 8; seed <= 8; seed += 1)`) and must be restored to the intended 1–20 range only after the missing last-two class is solved.
+Identity pairing alone does not establish orientation; the following independently verified coordinate supplies that missing state before parity and reduced 3×3 finishing.
+
+### Verified 5×5 frame-aware reduced-edge orientation
+
+`fiveByFiveCoordinates.ts` now adds twelve binary midge-orientation values to the exact fixed-center and midge permutations. The six fixed-center identities define one of the 24 transported cube frames. Each midge uses its U/D sticker when available, otherwise its F/B sticker; orientation is zero when that reference sticker occupies the analogous primary face of its current slot after both are expressed in the transported frame.
+
+Move composition is joint and state-aware. For each action, the coordinate reconstructs the reference sticker's world face from the old frame and bit, rotates it when its source layer moves, transforms the fixed-center frame, and measures the result in the destination slot under the new frame. This avoids the rejected fixed-world flip bit for independent middle-slice moves.
+
+Independent raw-cubie tests verify:
+
+- solved-state zero orientation and even flip parity;
+- all 81 single-action transforms against actual Move Engine sticker normals;
+- every action followed by its inverse;
+- a deterministic 360-action random composition;
+- middle-slice frame transport and rigid whole-cube rotation invariance;
+- conventional outer-turn orientation under the solved frame;
+- an explicit case where the naive fixed-world bit disagrees with the transported-frame result.
+
+The coordinate does not yet classify 5×5 parity or correct it. Those remain separate work.
 
 ## Verification record
 
 ```text
 npm test
-  FAIL — 27 files; 118 passed, 1 failed
-  Failing regression: tests/fiveByFiveWingPairPhase.test.ts, seed 8 last-two search
-
-Last fully green baseline before the partial wing stage:
-  PASS — 26 files, 116 tests
+  PASS — 28 files; 126 tests; 99.95 s
+  Includes restored 5×5 seeds 1–20, the pure-midge last-two regression,
+  and six frame-aware orientation tests
 
 npm run typecheck
   PASS
@@ -145,6 +162,8 @@ Automated algorithm evidence:
 - 20 deterministic legal states cover wing pairing, all four parity signatures, correction, and legal reduced projection.
 - The default suite includes 12 full-pipeline regressions, including four former 9/12 wing-pair trap states.
 - `npm run soak:4x4` passes 256/256 deterministic 40-move inner/wide scrambles with original-state replay. The recorded run measured 97.77 mean moves, 68.05 ms mean total time, 337.80 ms p95, and 454.60 ms maximum.
+- 20 deterministic legal 5×5 states cover complete center solving plus strict 12/12 wing–midge identity pairing and Move Engine replay.
+- All 81 5×5 actions plus a 360-action random sequence match an independent raw-cubie orientation oracle.
 
 Chromium acceptance:
 
@@ -175,7 +194,7 @@ Page/console errors: 0
 
 The verified 4×4 solver and Chromium renderer lifecycle gate are complete for tested legal Move Engine states. Remaining hardening and roadmap work:
 
-1. Complete the missing 5×5 last-two reduced-edge class without weakening center invariants or using an unbounded search.
+1. Define and independently verify 5×5 reduced-edge parity classification using the paired wing identities and verified frame-aware midge orientation.
 2. Add cancellation/progress only if slower target hardware measurements justify it; the recorded 256-case Node soak did not.
 3. Add full reachability validation before arbitrary state import/editing.
 4. Expand solver and renderer soak coverage across generators, browsers, and target hardware.
@@ -183,17 +202,18 @@ The verified 4×4 solver and Chromium renderer lifecycle gate are complete for t
 
 ## Exact next task
 
-Reproduce seed 8 in `fiveByFiveWingPairPhase.test.ts`, inspect the canonical state `AABCBCDDEFGHEFGHIIJKJKLL|FBCDEAGHIJKL`, and add a bounded 5×5-specific last-two algorithm or macro class that pairs the final two wing–midge groups while preserving all 54 centers. Then restore the test loop to seeds 1–20 and rerun all gates. Do not begin parity, reduced finishing, workers, or UI integration first.
+Define a read-only 5×5 reduced-edge parity classifier after strict identity pairing. It must combine the verified frame-aware midge orientation with independently derived wing orientation/placement evidence, reject inconsistent reduced edges, and be cross-checked against legal Move Engine states. Do not begin parity correction, reduced 3×3 finishing, workers, `PuzzleSolver`, or UI integration yet.
 
 ## Local Git checkpoint
 
 - Branch: `main`; checkpoint parent: `b62b33fe68420df418c03e8f06d84debe5454ae1`.
-- This document is included in local commit `checkpoint: save NEXUS development progress`; obtain the immutable hash with `git rev-parse HEAD`.
+- HEAD is local commit `checkpoint: save NEXUS development progress` (`7a1db860563f40fa047625b6cea3fc9f6d02a788`); this document has intentional post-checkpoint updates.
 - No remote/upstream is configured.
 - Nothing was pushed.
 - The commit contains 31 previously modified tracked files and 52 previously untracked project files.
-- Four `.idea/` metadata files remain deliberately untracked; no project changes should remain staged or uncommitted.
-- Pre-commit `git diff --check` passed.
+- Four `.idea/` metadata files remain deliberately untracked.
+- The current post-checkpoint source, orientation test, wing-pair fix, and continuity edits are intentionally uncommitted and must be preserved.
+- `git diff --check` passes.
 
 Major new files in the current worktree include:
 

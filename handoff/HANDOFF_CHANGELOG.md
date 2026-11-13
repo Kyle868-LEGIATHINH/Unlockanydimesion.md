@@ -99,3 +99,19 @@ Update this file after every major architecture decision, solver, dependency cha
 - Marked the suite intentionally red at 118 pass / 1 fail while typecheck and build remain green.
 - Preserved all dirty-worktree changes and advanced tomorrow's exact task to the seed-8 last-two class.
 - Saved the intended project files in the local `checkpoint: save NEXUS development progress` commit without pushing; `.idea/` metadata remains untracked.
+
+## 2026-11-13 — Verified 5×5 reduced-edge identity pairing
+
+- Classified the seed-8 blocker as the pure midge-transposition last-two class.
+- Added a bounded 15-move generator that restores all solved centers and closes that class.
+- Added a direct structural regression and restored deterministic legal coverage to seeds 1–20.
+- Verified 12/12 strict wing–midge identities through Move Engine replay with 27 files / 120 tests passing.
+- Kept 5×5 explicitly partial and advanced the next task to center-frame-aware reduced-edge orientation.
+
+## 2026-11-13 — Verified 5×5 frame-aware reduced-edge orientation
+
+- Defined midge orientation relative to the transported six-piece fixed-center frame.
+- Added state-aware composition for all 81 outer, inner, and wide actions.
+- Added an independent raw-cubie oracle, inverse tests, a 360-action sequence, middle-slice transport tests, rigid-rotation invariance, and a naive fixed-world counterexample.
+- Preserved all center and wing-pair regressions with 28 files / 126 tests passing.
+- Kept 5×5 explicitly partial and advanced the next task to read-only reduced-edge parity classification.

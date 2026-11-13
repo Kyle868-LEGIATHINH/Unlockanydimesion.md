@@ -2,11 +2,11 @@
 
 ## P0 — Solver and renderer hardening
 
-1. Fix the 5×5 seed-8 last-two reduced-edge class while preserving all 54 centers.
-2. Restore `fiveByFiveWingPairPhase.test.ts` from the temporary seed-8-only loop to seeds 1–20 and make it green.
-3. Add frame-aware midge orientation only after identity pairing is stable.
+1. Define a read-only 5×5 reduced-edge parity classifier using paired-wing placement and verified frame-aware midge orientation.
+2. Independently verify parity signatures on legal Move Engine states and reject inconsistent reduced edges.
+3. Add parity correction only after classification is stable.
 4. Add cancellation and progress reporting only if slower target hardware measurements justify it.
-5. Expand deterministic 3×3 and 4×4 soak coverage across generators and hardware.
+5. Expand deterministic 3×3, 4×4, and 5×5 soak coverage across generators and hardware.
 6. Exercise renderer lifecycle recovery in Safari/Firefox and on target macOS hardware.
 
 ## P1 — State interchange
@@ -22,7 +22,7 @@
 
 ## P3 — Progressive puzzle roadmap
 
-12. Continue verified 5×5 reduction with parity and a reduced finish after wing pairing is green; then 6×6 and 7×7.
+12. Continue verified 5×5 reduction with parity classification/correction and a reduced finish; then 6×6 and 7×7.
 13. Add rectangular cuboid profiles and specialized solvers only for validated families.
 
 ## P4 — Desktop delivery
@@ -33,4 +33,4 @@
 
 ## Exact next task
 
-Reproduce and solve the seed-8 last-two state `AABCBCDDEFGHEFGHIIJKJKLL|FBCDEAGHIJKL` with a bounded center-preserving 5×5 finishing algorithm, then restore the 1–20 regression loop.
+Define and independently test a read-only reduced-edge parity classifier. Do not begin correction, reduced finishing, workers, or UI integration until classification is independently verified.

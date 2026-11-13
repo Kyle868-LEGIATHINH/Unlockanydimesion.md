@@ -180,3 +180,25 @@
 - Current full suite: 27 files, 118 passing tests, 1 failing test. Typecheck and production build pass.
 - No reset, clean, stash, discard, or push was performed. The preserved project state was included in the local `checkpoint: save NEXUS development progress` commit containing this log; its parent is `b62b33fe68420df418c03e8f06d84debe5454ae1`.
 - The commit contains 31 previously modified tracked files and 52 intentional new project files. Four `.idea/` metadata files remain deliberately untracked. Pre-commit `git diff --check` passed.
+
+### Verified 5×5 reduced-edge identity pairing — 2026-11-13
+
+- Reproduced the exact seed-8 canonical blocker `AABCBCDDEFGHEFGHIIJKJKLL|FBCDEAGHIJKL`.
+- Identified the missing class as a pure transposition of two midges while all twelve wing pairs were already homogeneous.
+- Derived and added a bounded 15-move, center-preserving 5×5 last-two generator for that structural class.
+- Increased the prepared finish inventory from 1,160 to 1,162 combined candidates: 864 general pairing macros plus 298 last-two macros.
+- Added a direct pure-midge structural regression and restored the legal deterministic loop to seeds 1–20 with seed 8 first.
+- Replayed every solution through the Move Engine; all cases end valid with all 54 centers solved and 12/12 strict wing–midge identities.
+- Full gates pass: 27 test files / 120 tests, strict typecheck, production build, and `git diff --check`.
+- Advanced the next task to a center-frame-aware reduced-edge orientation coordinate; parity, reduced finishing, workers, and UI integration remain deferred.
+
+### Verified 5×5 frame-aware reduced-edge orientation — 2026-11-13
+
+- Defined the six fixed-center identities as a transported cube frame over the 24 proper cube rotations.
+- Added twelve binary midge-orientation values using the conventional U/D reference sticker, or F/B when no U/D sticker exists, measured against the current slot in that transported frame.
+- Implemented joint frame/orientation composition for all 81 actions without using a fixed XOR delta; selected reference faces rotate in world space and are reinterpreted under the transformed center frame.
+- Added a raw-cubie oracle that reads fixed-center colors and actual sticker normals independently of the production coordinate extractor.
+- Verified all 81 single actions, all action/inverse pairs, a deterministic 360-action random sequence, middle-slice frame transport, rigid whole-cube rotations, conventional outer-turn behavior, binary/even-parity invariants, and a naive fixed-world counterexample.
+- Preserved the complete center pipeline, deterministic wing-pair seeds 1–20, and pure-midge last-two regression.
+- Full gates pass: 28 test files / 126 tests in 99.95 seconds, strict typecheck, production build, and `git diff --check`.
+- Parity classification, correction, reduced finishing, workers, and UI integration remain deferred.

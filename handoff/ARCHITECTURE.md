@@ -34,7 +34,7 @@ WebGL is treated as disposable projection state. Context loss preserves the logi
 
 `PuzzleSolver` is the stable interface. `TwoByTwoSolver` normalizes a reference corner and uses an exact 3,674,160-state worker table. `ThreeByThreeSolver` runs two-phase search in a worker. `FourByFourSolver` composes four center stages, wing pairing, OLL/PLL classification and correction, and the reduced 3×3 finisher. Every complete family applies an independent replay trust gate; the 4×4 orchestration replays the final composed sequence from the original state.
 
-The partial 5×5 work is isolated under `solver/five-by-five`: independently derived coordinates/transforms plus a nine-stage exact center pipeline. T-center macros are admitted only when they restore solved x-center colors and the normalized fixed-center frame. It is not connected to `PuzzleSolver` until wings, parity, reduced finishing, and original-state verification exist.
+The partial 5×5 work is isolated under `solver/five-by-five`: independently derived coordinates/transforms, a nine-stage exact center pipeline, verified strict wing–midge identity pairing, and a frame-aware midge orientation coordinate. The orientation coordinate composes jointly with the transported fixed-center frame rather than using fixed-world flip deltas. Center and wing macros are admitted only when they restore solved center invariants. It is not connected to `PuzzleSolver` until parity, reduced finishing, and original-state verification exist.
 
 ### Application controller (`src/app/usePuzzleController.ts`)
 

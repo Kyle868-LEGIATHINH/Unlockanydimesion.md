@@ -21,18 +21,19 @@ Verified complete workflows exist for 2×2, 3×3, and 4×4:
 Create → Scramble → Solve → Verify original-state replay → Animate → Solved
 ```
 
-The 4×4 solver uses four center stages, wing pairing, explicit OLL/PLL classification and correction, and the verified 3×3 finisher. The partial 5×5 implementation has verified coordinates and a complete nine-stage solver for all 54 centers. Reduced-edge pairing is now partially implemented but blocked on a deterministic last-two class; it is not verified and is not connected to the UI or `PuzzleSolver`. 6×6+ cubes and cuboids remain manipulation/rendering capabilities only.
+The 4×4 solver uses four center stages, wing pairing, explicit OLL/PLL classification and correction, and the verified 3×3 finisher. The partial 5×5 implementation has verified coordinates, a complete nine-stage solver for all 54 centers, strict reduced-edge identity pairing across deterministic legal seeds 1–20, and frame-aware midge orientation across all 81 actions. Parity and reduced finishing remain unimplemented, so 5×5 is not connected to the UI or `PuzzleSolver`. 6×6+ cubes and cuboids remain manipulation/rendering capabilities only.
 
 ## Continuation rule
 
-Preserve the logical engine, move legality, coordinate contracts, independent verifier, worker boundaries, renderer/state separation, and the dirty worktree. The next priority is the exact 5×5 seed-8 last-two reduced-edge blocker, not a rewrite and not a new feature branch.
+Preserve the logical engine, move legality, coordinate contracts, independent verifier, worker boundaries, renderer/state separation, and the dirty worktree. The next priority is read-only 5×5 reduced-edge parity classification, not correction/UI integration or a rewrite.
 
 ## Current repository state
 
 - Branch `main`; checkpoint parent `b62b33fe68420df418c03e8f06d84debe5454ae1`.
-- Current HEAD is the local `checkpoint: save NEXUS development progress` commit containing this document; use `git rev-parse HEAD` for its immutable hash.
+- Current HEAD is local commit `checkpoint: save NEXUS development progress` (`7a1db860563f40fa047625b6cea3fc9f6d02a788`); this document has intentional post-checkpoint updates.
 - No remote/upstream is configured and nothing was pushed.
 - The checkpoint commit contains the 31 previously modified tracked files and 52 intentional new project files.
-- Four `.idea/` metadata files remain deliberately untracked; no project changes are staged or uncommitted.
-- Pre-commit `git diff --check` passed.
-- The current full test run has 118 passes and one expected failing wing regression; typecheck/build pass.
+- The verified 5×5 last-two fix, orientation source/test work, and continuity updates are intentional uncommitted project changes.
+- Four `.idea/` metadata files remain deliberately untracked.
+- `git diff --check` passes.
+- The current full test run has 126 passing tests across 28 files; typecheck/build pass.

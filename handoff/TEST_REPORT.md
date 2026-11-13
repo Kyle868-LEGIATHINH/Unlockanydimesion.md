@@ -1,19 +1,18 @@
 # Test Report
 
-Date: 2026-11-12
+Date: 2026-11-13
 
 ## Automated gates
 
 ### `npm test`
 
-- CURRENT CHECKPOINT: FAIL — 27 files; 118 passed, 1 failed.
-- Failure: `tests/fiveByFiveWingPairPhase.test.ts`, deterministic seed 8.
-- Exact blocker: 10/12 reduced edges; 66 canonical setups exhausted through depth 7.
-- Macro inventory: 864 pairing macros, 1,160 finish macros.
-- Canonical state: `AABCBCDDEFGHEFGHIIJKJKLL|FBCDEAGHIJKL`.
-- Last fully green baseline before the partial wing stage: 26 files / 116 tests.
+- PASS — 28 files; 126 tests; 99.95 seconds.
+- Includes restored deterministic legal 5×5 wing seeds 1–20 with seed 8 first.
+- Includes a direct structural regression for the former pure-midge blocker `AABCBCDDEFGHEFGHIIJKJKLL|FBCDEAGHIJKL`.
+- Macro inventory: 864 pairing macros, 298 last-two macros, 1,162 combined finish candidates.
 - Includes 20 deterministic center/wing/parity states covering all four parity signatures.
 - Default full-pipeline coverage includes 12 deterministic regressions.
+- Includes six frame-aware 5×5 midge-orientation tests.
 
 ### `npm run soak:4x4`
 
@@ -38,9 +37,10 @@ Date: 2026-11-12
 ### Checkpoint integrity
 
 - `git diff --check`: PASS.
-- The intended project state is saved in the local `checkpoint: save NEXUS development progress` commit containing this report; nothing was pushed.
+- HEAD remains the local `checkpoint: save NEXUS development progress` commit; nothing was pushed.
 - The commit contains 31 previously modified tracked files and 52 intentional new project files.
-- Four `.idea/` metadata files remain deliberately untracked; no project changes should remain staged or uncommitted.
+- The verified 5×5 last-two fix, orientation source/test work, and continuity updates are intentional post-checkpoint working-tree changes.
+- Four `.idea/` metadata files remain deliberately untracked.
 
 ## Chromium acceptance — full 4×4
 
@@ -98,14 +98,28 @@ Result:
 - T-center separation, side-pair, and remaining-color tables cover 70, 12,870, and 4,900 states.
 - 30 deterministic legal 60-move scrambles independently replay through the nine-stage center pipeline and end valid with all 54 centers solved.
 
-## Partial/unverified — 5×5 reduced-edge pairing
+## Automated verification — 5×5 reduced-edge identity pairing
 
 - Reduced-edge identity correctly requires two wings and their midge to share one edge identity.
-- Macro generation and bounded searches are implemented and preserve all 54 solved centers.
+- The pure midge-transposition last-two generator and all admitted macros preserve all 54 solved centers.
 - Solved-state no-op and unsolved-center rejection tests pass.
-- Seeds 1–7 were observed passing during exploratory runs.
-- Seed 8 remains a failing regression at the exact canonical state recorded above.
-- The current test is intentionally narrowed to seed 8; no coverage claim should be made until the loop is restored to seeds 1–20 and passes.
+- Deterministic legal seeds 1–20 replay through the Move Engine and finish valid at 12/12 paired identities.
+- Seed 8 is retained first in the regression order, and its former pure-midge class has a direct coordinate-level regression.
+- Identity pairing is verified; orientation is intentionally not inferred from identity placement.
+
+## Automated verification — 5×5 frame-aware reduced-edge orientation
+
+- The six fixed-center identities define one of the 24 proper transported cube frames.
+- Every midge has one binary reference-sticker orientation measured against its slot in that frame.
+- Production extraction matches an independent raw-cubie oracle that reads fixed-center colors and actual sticker normals.
+- All 81 actions match the Move Engine from a nontrivial state.
+- Every action followed by its inverse restores the complete coordinate.
+- A deterministic 360-action random sequence composes exactly.
+- Central X/Y/Z slices demonstrate transported-frame behavior and disagree with the deliberately naive fixed-world bit.
+- Three rigid whole-cube rotations preserve all twelve solved orientation bits.
+- Solved-frame outer moves match the conventional rule: quarter F/B turns flip four midges and the other outer turns do not.
+- Orientation values remain binary and legal sequences retain even midge-flip parity.
+- This milestone does not classify or correct 5×5 parity.
 
 ## Not yet tested
 
@@ -115,4 +129,4 @@ Result:
 - Tauri/macOS package.
 - Arbitrary imported-state reachability.
 - Forced renderer-construction failure in a real browser.
-- Complete 5×5 wing pairing, frame-aware reduced-edge orientation, parity, and complete reduction.
+- 5×5 reduced-edge parity classification/correction and complete reduction.

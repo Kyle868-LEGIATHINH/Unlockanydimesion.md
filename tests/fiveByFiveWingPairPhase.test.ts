@@ -3,10 +3,15 @@ import { createSolvedPuzzle, puzzleStateKey } from '../src/puzzle/core/state';
 import { applyMove, applyMoves } from '../src/puzzle/moves/moveEngine';
 import { generateScramble } from '../src/puzzle/scramble/generateScramble';
 import {
+  areAllFiveByFiveCenterCoordinatesSolved,
   areAllFiveByFiveCentersSolved,
   solveFiveByFiveCenters,
 } from '../src/puzzle/solver/five-by-five/FiveByFiveCenterSolver';
-import { extractFiveByFiveCoordinates } from '../src/puzzle/solver/five-by-five/fiveByFiveCoordinates';
+import {
+  applyFiveByFiveTransform,
+  extractFiveByFiveCoordinates,
+  fiveByFiveTransform,
+} from '../src/puzzle/solver/five-by-five/fiveByFiveCoordinates';
 import { fiveByFiveAction } from '../src/puzzle/solver/five-by-five/fiveByFiveMoves';
 import {
   areReducedEdgesPaired,
@@ -24,16 +29,45 @@ function deterministicRandom(seed: number): () => number {
   };
 }
 
+const WING_PAIR_REGRESSION_SEEDS = [
+  8,
+  ...Array.from({ length: 20 }, (_value, index) => index + 1)
+    .filter((seed) => seed !== 8),
+];
+
 describe('5×5 reduced-edge pairing', () => {
   it('generates center-preserving pairing and last-two macros', () => {
     const tables = prepareFiveByFiveWingPairPhase();
     expect(tables.pairingMacros.length).toBeGreaterThan(0);
-    expect(tables.lastTwoMacros.length).toBeGreaterThan(0);
+    expect(tables.pairingMacros.length + tables.lastTwoMacros.length)
+      .toBeGreaterThan(1_160);
   }, 60_000);
+
+  it('pairs the pure midge-transposition last-two class', () => {
+    const solved = extractFiveByFiveCoordinates(
+      createSolvedPuzzle({ x: 5, y: 5, z: 5 }),
+    );
+    const midges = [...solved.midges];
+    [midges[0], midges[5]] = [midges[5], midges[0]];
+    const blocker: ReturnType<typeof extractFiveByFiveCoordinates> = {
+      ...solved,
+      midges,
+    };
+    expect(pairedReducedEdgeCount(blocker)).toBe(10);
+
+    const solution = solveFiveByFiveWingPairs(blocker);
+    const replayed = solution.moves.reduce(
+      (state, name) => applyFiveByFiveTransform(state, fiveByFiveTransform(name)),
+      blocker,
+    );
+    expect(areAllFiveByFiveCenterCoordinatesSolved(replayed)).toBe(true);
+    expect(pairedReducedEdgeCount(replayed)).toBe(12);
+    expect(areReducedEdgesPaired(replayed)).toBe(true);
+  });
 
   it('pairs both wings with their midge for 20 legal center-solved states', () => {
     const solved = createSolvedPuzzle({ x: 5, y: 5, z: 5 });
-    for (let seed = 8; seed <= 8; seed += 1) {
+    for (const seed of WING_PAIR_REGRESSION_SEEDS) {
       const initial = applyMoves(solved, generateScramble(solved.dimensions, {
         length: 55,
         random: deterministicRandom(seed),
@@ -65,7 +99,7 @@ describe('5×5 reduced-edge pairing', () => {
       );
       expect(puzzleStateKey(coordinateReplay)).toBe(puzzleStateKey(replayed));
     }
-  }, 120_000);
+  }, 180_000);
 
   it('returns no moves for the solved state and rejects unsolved centers', () => {
     const solved = createSolvedPuzzle({ x: 5, y: 5, z: 5 });

@@ -1,4 +1,4 @@
-# End-of-Day Stop Point — 2026-11-12
+# Stop Point — 2026-11-13
 
 ## Last completed tasks
 
@@ -11,7 +11,7 @@ The full 4×4 reduction solver is implemented and verified:
 - reduced 3×3 worker finish;
 - final `verifySolution` replay from the original 4×4 state.
 
-The last fully green automated baseline before starting 5×5 wing work was 26 files / 116 tests, strict typecheck, and production build. The default 4×4 full-pipeline test includes 12 regressions. `npm run soak:4x4` passes 256/256 deterministic 40-move inner/wide scrambles with original-state replay.
+The current automated baseline is 28 files / 126 tests, strict typecheck, and production build. The default 4×4 full-pipeline test includes 12 regressions. `npm run soak:4x4` passes 256/256 deterministic 40-move inner/wide scrambles with original-state replay.
 
 Chromium acceptance used `Rw U' Fw2 L Dw' B2 Uw R' Fw D2 Lw' B`. The real UI/workers returned a verified 91-move solution and playback ended `SOLVED`, `COMPLETED`, `STATE VALID`, and `SYNCED` with no page or console errors.
 
@@ -34,38 +34,42 @@ The verified 5×5 foundation is also in place:
 - four exact T-center phases cover 735,471 / 70 / 12,870 / 4,900 states;
 - 30 deterministic legal 60-move states independently replay through the nine-stage pipeline and end valid with all 54 centers solved.
 
-## Partial implementation preserved at stop
+The 5×5 reduced-edge identity stage is now also verified:
 
-The new 5×5 reduced-edge stage is partially implemented in:
+- each reduced edge requires both wings to match its midge identity;
+- 864 general pairing macros and 298 last-two macros preserve all solved centers;
+- the former seed-8 blocker was classified as a pure transposition of two midges with all wing pairs homogeneous;
+- a bounded 15-move generator closes that class while restoring all 54 centers;
+- deterministic legal seeds 1–20 replay through the Move Engine and finish valid at 12/12 strict identities;
+- a direct structural regression retains `AABCBCDDEFGHEFGHIIJKJKLL|FBCDEAGHIJKL`.
+
+The 5×5 frame-aware midge orientation coordinate is also verified:
+
+- the fixed-center identities define the transported cube frame;
+- each midge stores one binary orientation measured in that frame;
+- joint transforms cover all 81 outer, inner, and wide actions;
+- all action/inverse pairs and a deterministic 360-action sequence agree with raw Move Engine cubie geometry;
+- central-slice tests distinguish the transported-frame result from a naive fixed-world bit;
+- rigid whole-cube rotations preserve all bits and solved-frame outer turns match the conventional edge rule.
+
+## Current implementation boundary
+
+The verified 5×5 work remains isolated in:
 
 ```text
 src/puzzle/solver/five-by-five/wingPairPhase.ts
+src/puzzle/solver/five-by-five/fiveByFiveCoordinates.ts
+tests/fiveByFiveOrientation.test.ts
 tests/fiveByFiveWingPairPhase.test.ts
 ```
 
-Completed within that partial stage:
-
-- reduced-edge identity is defined as two wings matching the midge in the same edge slot;
-- center-preserving macro generation is implemented;
-- 864 pairing macros and 1,160 finish macros are generated;
-- bounded improvement, escape, and canonical outer-setup searches are implemented;
-- solved-state no-op and unsolved-center rejection pass;
-- deterministic seeds 1–7 were observed to pair all 12 reduced edges.
-
-Unfinished/unverified:
-
-- seed 8 stalls at 10/12 paired reduced edges;
-- the bounded last-two search exhausts 66 canonical setups through depth 7;
-- failing canonical state: `AABCBCDDEFGHEFGHIIJKJKLL|FBCDEAGHIJKL`;
-- the diagnostic test loop is currently narrowed to seed 8 only;
-- wing pairing is not accepted as verified, and frame-aware midge orientation/parity have not started.
+Identity placement and frame-aware midge/reduced-edge orientation are verified. Parity classification, correction, reduced finishing, workers, service/controller integration, UI integration, and a complete 5×5 solver have not started.
 
 ## Latest checkpoint gates
 
 ```text
 npm test
-  FAIL — 27 files; 118 passed, 1 failed
-  Failure: fiveByFiveWingPairPhase seed 8 last-two search
+  PASS — 28 files; 126 tests; 99.95 s
 
 npm run typecheck
   PASS
@@ -78,7 +82,7 @@ The existing non-failing >500 kB viewport chunk warning remains.
 
 ## Exact unfinished task
 
-Solve the exact seed-8 last-two class with a bounded center-preserving 5×5 algorithm or macro family. Restore the test loop to seeds 1–20 only after seed 8 passes, then rerun the full suite. Do not move on to midge orientation, parity, workers, or UI integration first.
+Define and independently verify a read-only reduced-edge parity classifier using paired wing placement plus the verified frame-aware midge orientation. Reject inconsistent reduced edges. Do not begin correction, reduced finishing, workers, or UI integration first.
 
 The recorded 256-case soak measured 68.05 ms mean, 337.80 ms p95, and 454.60 ms maximum total pipeline time, so cancellation/progress is not currently justified by Node search time alone. Arbitrary imported-state reachability validation remains separate work.
 
@@ -88,8 +92,9 @@ The recorded 256-case soak measured 68.05 ms mean, 337.80 ms p95, and 454.60 ms 
 - Current HEAD is the local `checkpoint: save NEXUS development progress` commit containing this file; run `git rev-parse HEAD` for its immutable hash.
 - No remote/upstream is configured and nothing was pushed.
 - The commit contains 31 previously modified tracked files and 52 intentional new project files.
-- Four `.idea/` metadata files remain deliberately untracked; no project changes are staged or uncommitted.
-- Pre-commit `git diff --check`: PASS.
+- The verified last-two fix, orientation source/test work, and continuity updates are intentional post-checkpoint working-tree changes.
+- Four `.idea/` metadata files remain deliberately untracked.
+- `git diff --check`: PASS.
 - No files were reset, cleaned, stashed, discarded, or overwritten.
 
 ## Exact checkpoint file inventory

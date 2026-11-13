@@ -1,12 +1,12 @@
 # Known Issues and Limits
 
-Updated: 2026-11-12
+Updated: 2026-11-13
 
 ## Functional limits
 
 - Verified complete solvers exist for 2×2×2, 3×3×3, and tested legal 4×4×4 Move Engine states.
 - Arbitrary imported or hand-edited 4×4 states do not yet have a complete reachability validator.
-- 5×5 has verified coordinates and a complete all-center solver. Wing pairing is partially implemented but fails deterministic seed 8 at 10/12 reduced edges; reduced-edge orientation, parity, and the full solve are not implemented. 6×6 and larger remain generation/rendering/movement only.
+- 5×5 has verified coordinates, a complete all-center solver, strict reduced-edge identity pairing, and frame-aware midge orientation. Reduced-edge parity classification/correction and the full solve are not implemented. 6×6 and larger remain generation/rendering/movement only.
 - Generic cuboid legality models shape-preserving layer turns, not every physical mechanism restriction.
 - Puzzle state import/export UI is not implemented.
 - Tauri/macOS packaging is not configured.
@@ -18,7 +18,7 @@ Updated: 2026-11-12
 - WebGL context loss/restoration and route interruption are Chromium-tested, but Safari/Firefox lifecycle behavior and forced renderer-construction failure remain untested.
 - The renderer still emits a non-failing >500 kB chunk warning.
 - Larger rendering performance has not been measured on target hardware.
-- A simple Kociemba midge flip bit is not composable under the full independent-slice move set; 5×5 reduced-edge orientation needs an explicit center-frame-aware coordinate.
+- The verified 5×5 midge orientation is not yet combined with paired-wing orientation evidence into a reduced-edge parity signature.
 
 ## Environment
 

@@ -12,7 +12,7 @@ The complete 2×2, 3×3, and 4×4 workflows are implemented:
 
 Puzzle generation, rendering, legal movement, and solving are separate capabilities. Generic cubes and cuboids can be generated and manipulated. The verified 4×4 solver composes center solving, 12-dedge wing pairing, explicit OLL/PLL parity classification and correction, a reduced 3×3 finish, and one final independent replay from the original scramble.
 
-5×5 reduction is in progress: its piece/action coordinates and complete nine-stage solver for all 54 centers are verified, but wings, parity, and full solving are not implemented.
+5×5 reduction is in progress: its piece/action coordinates, complete nine-stage solver for all 54 centers, strict reduced-edge identity pairing, and transported-center-frame midge orientation are verified. Parity and full solving are not implemented.
 
 ## Run
 
@@ -60,9 +60,11 @@ npm run budget:check
 | 5×5 x-center orbit solving | Completed and replay-verified |
 | 5×5 fixed-frame + T-center solving | Completed and replay-verified |
 | Full 5×5 center solving | Completed and independently replay-verified |
+| 5×5 strict wing–midge identity pairing | Completed and replay-verified for deterministic seeds 1–20 |
+| 5×5 frame-aware reduced-edge orientation | Completed and independently transform-verified |
 | Full 5×5 solving | In Progress |
 | General cuboid solvers | Not Started |
 | Direct pointer layer dragging | Completed |
 | Tauri/macOS packaging | Not Started |
 
-See [`CODEX_START_HERE.md`](CODEX_START_HERE.md) for the authoritative continuation point and [`docs/algorithms/FOUR_BY_FOUR_REDUCTION.md`](docs/algorithms/FOUR_BY_FOUR_REDUCTION.md) for the current reduction design.
+See [`CODEX_START_HERE.md`](CODEX_START_HERE.md) for the authoritative continuation point and the 4×4/5×5 documents under [`docs/algorithms`](docs/algorithms) for the current reduction designs.
